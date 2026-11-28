@@ -60,15 +60,18 @@ def cors_headers(request):
     }
 
 
-def caller_allowed(request):
-    """True if the Bearer token belongs to someone with REQUIRED_PERMISSION on PROJECT_ID."""
+def caller_check(request):
+    """
+    Checks that the Bearer token belongs to someone with REQUIRED_PERMISSION on PROJECT_ID.
+    Returns None if allowed, or a readable reason for refusing (never containing the token).
+    """
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
-        return False
+        return "No access token was sent."
     key = hashlib.sha256(auth.encode()).hexdigest()
     now = time.time()
     if _allowed_tokens.get(key, 0) > now:
-        return True
+        return None
     resp = requests.post(
         f"https://cloudresourcemanager.googleapis.com/v1/projects/{PROJECT_ID}:testIamPermissions",
         headers={"Authorization": auth},
@@ -77,8 +80,26 @@ def caller_allowed(request):
     )
     if resp.ok and REQUIRED_PERMISSION in resp.json().get("permissions", []):
         _allowed_tokens[key] = now + CACHE_SECONDS
-        return True
-    return False
+        return None
+    if resp.ok:
+        return f"This account does not have {REQUIRED_PERMISSION} on project {PROJECT_ID}."
+    try:
+        error = resp.json().get("error", {})
+    except ValueError:
+        error = {}
+    message = error.get("message", "")
+    if "SERVICE_DISABLED" in str(error) or "has not been used" in message or "is disabled" in message:
+        # Google charges an app token's call to the project that owns its OAuth client
+        return ("The Cloud Resource Manager API is not enabled in the project that owns your OAuth client ID. "
+                "Enable cloudresourcemanager.googleapis.com there.")
+    if resp.status_code == 401:
+        return "The access token is invalid or has expired. Sign in again."
+    return f"The permission check failed (HTTP {resp.status_code}): {message[:200]}"
+
+
+def caller_allowed(request):
+    """True if the caller passes caller_check."""
+    return caller_check(request) is None
 
 
 def target_allowed(url):
@@ -101,8 +122,10 @@ def handle(request):
         return ("", 204, headers)
     if request.method != "POST":
         return ({"error": "Use POST."}, 405, headers)
-    if not caller_allowed(request):
-        return ({"error": "Not authorised for the Google API relay. Use OAuth or an access token in "
+    reason = caller_check(request)
+    if reason:
+        print(f"Caller refused: {reason}")
+        return ({"error": f"Not authorised for the Google API relay. {reason} Use OAuth or an access token in "
                           "'Authenticate Google Cloud' for an account with access to project cyberchefcloud."},
                 403, headers)
 

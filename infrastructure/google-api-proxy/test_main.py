@@ -70,6 +70,16 @@ class RelayTests(unittest.TestCase):
         status, _, _ = call({"url": "https://vision.googleapis.com/v1/x"})
         self.assertEqual(status, 403)
 
+    @mock.patch("main.requests.post")
+    def test_disabled_api_gives_a_readable_reason(self, post):
+        post.return_value = mock.Mock(ok=False, status_code=403)
+        post.return_value.json.return_value = {"error": {"code": 403, "status": "PERMISSION_DENIED",
+            "message": "Cloud Resource Manager API has not been used in project 593556123914 before or it is disabled.",
+            "details": [{"reason": "SERVICE_DISABLED"}]}}
+        status, body, _ = call({"url": "https://vision.googleapis.com/v1/x"})
+        self.assertEqual(status, 403)
+        self.assertIn("Cloud Resource Manager API is not enabled", body["error"])
+
     @mock.patch("main.requests.request")
     @mock.patch("main.requests.post", return_value=iam(["run.routes.invoke"]))
     def test_only_googleapis_hosts(self, _post, upstream):
