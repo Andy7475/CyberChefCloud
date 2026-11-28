@@ -128,12 +128,21 @@ export function detectFormats(text) {
 }
 
 /**
+ * Base IRI used when the caller gives none. Turtle, RDF/XML and JSON-LD resolve
+ * relative IRIs (e.g. `^^<text/markdown>`) against the document's base, which
+ * is normally its retrieval URL; validators and tools such as Jena supply one
+ * implicitly. Pasted text has no URL, so a placeholder stands in for it. An
+ * `@base` / `xml:base` in the document still takes precedence.
+ */
+export const DEFAULT_BASE_IRI = "http://example.org/";
+
+/**
  * Parses RDF text into a new Oxigraph store.
  *
  * @param {Object} ox - Oxigraph module from getOxigraph()
  * @param {string} text - serialised RDF
  * @param {string} format - "Auto" or a key of RDF_FORMATS
- * @param {string} [baseIRI] - base IRI for resolving relative IRIs
+ * @param {string} [baseIRI] - base IRI for resolving relative IRIs; DEFAULT_BASE_IRI if empty
  * @returns {{store: Object, format: string}} the store and the format that parsed
  * @throws {OperationError}
  */
@@ -145,7 +154,7 @@ export function loadStore(ox, text, format, baseIRI = "") {
     let firstError = null;
     for (const candidate of candidates) {
         const store = new ox.Store();
-        const options = { format: RDF_FORMATS[candidate].mime, ...(baseIRI ? { "base_iri": baseIRI } : {}) };
+        const options = { format: RDF_FORMATS[candidate].mime, "base_iri": baseIRI || DEFAULT_BASE_IRI };
         try {
             store.load(text, options);
             return { store, format: candidate };
@@ -155,9 +164,7 @@ export function loadStore(ox, text, format, baseIRI = "") {
     }
 
     let msg = `Could not parse the input as ${firstError.format}: ${firstError.message}`;
-    if (/relative IRI|No scheme found/i.test(firstError.message) && !baseIRI) {
-        msg += "\n\nThe input contains relative IRIs. Set the 'Base IRI' argument (e.g. http://example.org/).";
-    } else if (format === "Auto") {
+    if (format === "Auto") {
         msg += "\n\nIf the format was detected wrongly, choose it in the 'Input format' argument.";
     }
     throw new OperationError(msg);

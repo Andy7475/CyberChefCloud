@@ -49,7 +49,7 @@ Notes:
 
   You can also type the declarations directly, e.g. `PREFIX pizza: <http://example.org/pizza#>`.
 - **Named graphs.** When writing a format that has no graphs (Turtle, RDF/XML, N-Triples, N3), named graphs are merged into one graph.
-- **Relative IRIs.** Input containing relative IRIs (e.g. `<a>`) needs the 'Base IRI' argument.
+- **Relative IRIs.** Relative IRIs (e.g. `<a>`, or a datatype such as `^^<text/markdown>`) are resolved against the base IRI, as the Turtle spec requires. Pasted input has no retrieval URL, so unless the document declares `@base` or you set the 'Base IRI' argument (Convert RDF Format, SPARQL Query), `http://example.org/` is used. `<text/markdown>` therefore becomes `<http://example.org/text/markdown>`.
 - **RDF/XML limits.** RDF/XML can't represent a predicate whose IRI doesn't end in a valid XML name, or RDF-star quoted triples. Converting such data to RDF/XML gives an error; choose another format.
 
 ## SPARQL Query

@@ -234,6 +234,26 @@ TestRegister.addTests([
         recipeConfig: [{ op: "Convert RDF Format", args: ["Auto", "N-Triples", "http://example.org/", true, ""] }],
     },
     {
+        name: "Convert RDF Format: relative datatype IRI resolves against the default base",
+        input: "@prefix : <http://example.org/s#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:\n    rdfs:comment \"\"\"**md**\"\"\"^^<text/markdown> ;\n    .\n",
+        expectedOutput: "<http://example.org/s#> <http://www.w3.org/2000/01/rdf-schema#comment> \"**md**\"^^<http://example.org/text/markdown> .\n",
+        recipeConfig: [{ op: "Convert RDF Format", args: ["Auto", "N-Triples", "", true, ""] }],
+    },
+    {
+        name: "Convert RDF Format: @base in the document overrides the default base",
+        input: "@base <http://other.org/> .\n<a> <http://www.w3.org/2000/01/rdf-schema#label> \"A\" .",
+        expectedOutput: "<http://other.org/a> <http://www.w3.org/2000/01/rdf-schema#label> \"A\" .\n",
+        recipeConfig: [{ op: "Convert RDF Format", args: ["Auto", "N-Triples", "", true, ""] }],
+    },
+    {
+        name: "Ontology Summary: ontology with relative datatype IRIs loads without a Base IRI argument",
+        input: "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <http://example.org/s#> .\n" +
+            ":\n    a owl:Ontology;\n    rdfs:label \"S\"@en;\n    rdfs:comment \"\"\"A \u00e2\u20ac\u02dcquoted\u00e2\u20ac\u2122 note\"\"\"^^<text/markdown> ;\n    .\n" +
+            ":Need\n    a owl:Class, rdfs:Class;\n    rdfs:label \"Need\"@en;\n    rdfs:comment \"\"\"An unmet requirement.\"\"\"^^<text/markdown> ;\n    .\n",
+        expectedMatch: /:Need/,
+        recipeConfig: [{ op: "Ontology Summary", args: ["Auto", "Text report", false, 10, true, "en", ""] }],
+    },
+    {
         name: "Convert RDF Format: blank node cycle is not lost in Turtle",
         input: "@prefix ex: <http://example.org/> .\n_:a ex:next _:b .\n_:b ex:next _:a .\n",
         expectedMatch: /(_:b\d+)\n {2}ex:next \[\n {6}ex:next \1\n {4}\]\./,
