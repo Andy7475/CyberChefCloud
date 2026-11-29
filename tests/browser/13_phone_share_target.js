@@ -42,7 +42,14 @@ module.exports = {
             .url(server.origin)
             .waitForElementNotPresent("#preloader", 30000);
         browser.executeAsync(function (done) {
-            localStorage.savedRecipes = JSON.stringify([{id: 1, name: "Shout", recipe: "[{\"op\":\"To Upper case\",\"args\":[\"All\"]}]"}]);
+            localStorage.savedRecipes = JSON.stringify([
+                // As saved: Authenticate Google Cloud with its credentials removed
+                {id: 2, name: "Signed in", recipe: JSON.stringify([
+                    {op: "Authenticate Google Cloud", args: ["Access Token", {option: "Latin1", string: ""}, "my-project", "us-central1", {option: "Latin1", string: ""}, true]},
+                    {op: "To Hex", args: ["Space", 0]}
+                ])},
+                {id: 1, name: "Shout", recipe: "[{\"op\":\"To Upper case\",\"args\":[\"All\"]}]"}
+            ]);
             localStorage.recipeId = 1;
             navigator.serviceWorker.ready.then(() => done());
         });
@@ -120,6 +127,52 @@ module.exports = {
         browser.expect.element("#phone-input-position").text.to.equal("1 / 2");
         readOutput(browser, out => browser.assert.strictEqual(out, "A NOTE\nHELLO SHARED HTTPS://EXAMPLE.COM/X",
             "the text input (title and text, the URL not repeated) is baked"));
+    },
+
+    "A shared file runs with a saved recipe that turns Auto Bake off": browser => {
+        if (!server.available) return;
+        // Google Photos shares only a file. Authenticate Google Cloud turns Auto Bake off when
+        // the recipe loads, which used to cancel the bake started by the picker and leave the
+        // Bake button on Cancel with no output.
+        browser.execute(function () {
+            const form = document.createElement("form");
+            form.method = "POST";
+            form.action = "share-target";
+            form.enctype = "multipart/form-data";
+            const file = document.createElement("input");
+            file.type = "file";
+            file.name = "files";
+            const dt = new DataTransfer();
+            dt.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "PXL_photo.jpg", {type: "image/jpeg"}));
+            file.files = dt.files;
+            form.appendChild(file);
+            document.body.appendChild(form);
+            form.submit();
+        });
+        browser
+            .pause(1000)
+            .waitForElementNotPresent("#preloader", 30000)
+            .waitForElementVisible("#phone-share-sheet", 15000);
+        browser.expect.element("#phone-share-summary").text.to.equal("Received PXL_photo.jpg.");
+        browser
+            .click("#phone-share-list .phone-pick[data-id='2']")
+            .waitForElementNotVisible("#phone-share-sheet", 5000);
+        browser.executeAsync(function (done) {
+            const start = Date.now();
+            (function check() {
+                const out = window.app.manager.output.outputEditorView.state.doc.toString();
+                const bake = document.getElementById("bake").textContent.trim();
+                if ((bake.includes("Bake") && out.includes("credentials")) || Date.now() - start > 15000) {
+                    done({bake, out, inputLength: window.app.manager.input.inputEditorView.state.doc.length});
+                } else {
+                    setTimeout(check, 200);
+                }
+            })();
+        }, [], ({value}) => {
+            browser.assert.ok(value.bake.includes("Bake"), "the bake finished (the Bake button is not stuck on Cancel)");
+            browser.assert.ok(value.out.includes("Please provide Google Cloud credentials"), "the recipe ran on the shared file");
+            browser.assert.strictEqual(value.inputLength, 4, "the shared file is in the input");
+        });
     },
 
     after: async browser => {

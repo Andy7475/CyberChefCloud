@@ -155,12 +155,16 @@ class App {
      * Runs Auto Bake if it is set.
      */
     autoBake() {
-        if (this.baking) {
-            this.manager.worker.cancelBakeForAutoBake();
-            this.baking = false;
-        }
-
         if (this.autoBake_) {
+            // Only cancel a running bake when a new one replaces it: cancelBakeForAutoBake
+            // skips the UI updates, so without a new bake the Bake button would stay on Cancel.
+            // With Auto Bake off, a bake already running (for example one started by Bake
+            // straight after loading a recipe) is left to finish.
+            if (this.baking) {
+                this.manager.worker.cancelBakeForAutoBake();
+                this.baking = false;
+            }
+
             log.debug("Auto-baking");
             this.manager.worker.bakeInputs({
                 nums: [this.manager.tabs.getActiveTab("input")],
