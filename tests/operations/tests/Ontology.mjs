@@ -145,6 +145,24 @@ const VEHICLES_TTL = `@prefix : <http://example.org/v#> .
 :colour a owl:DatatypeProperty ; rdfs:domain owl:Thing ; rdfs:range xsd:string .
 `;
 
+const SKOS_TTL = `@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix : <http://example.org/animals/> .
+
+:scheme a skos:ConceptScheme ; dct:title "Animals"@en ; dct:description "A small thesaurus."@en ;
+    skos:hasTopConcept :animal .
+:animal a skos:Concept ; skos:prefLabel "Animal"@en ; skos:inScheme :scheme .
+:mammal a skos:Concept ; skos:prefLabel "Mammal"@en ; skos:broader :animal ; skos:inScheme :scheme ;
+    skos:notation "A.1" ; skos:altLabel "Mammalian"@en ; skos:definition "Feeds its young with milk."@en .
+:bird a skos:Concept ; skos:prefLabel "Bird"@en ; skos:inScheme :scheme .
+:animal skos:narrower :bird .
+:dog a skos:Concept ; skos:prefLabel "Dog"@en ; skos:broader :mammal ; skos:inScheme :scheme ;
+    skos:related :wolf ; skos:exactMatch <http://www.wikidata.org/entity/Q144> .
+:wolf a skos:Concept ; skos:prefLabel "Wolf"@en ; skos:broader :mammal ; skos:inScheme :scheme ; skos:related :dog .
+:pets a skos:Collection ; skos:prefLabel "Pets"@en ; skos:member :dog , :bird .
+:doc1 dct:subject :dog .
+`;
+
 const DEFAULT_QUERY = "SELECT ?class ?label WHERE {\n  ?class a owl:Class .\n  OPTIONAL { ?class rdfs:label ?label }\n}\nORDER BY ?class\nLIMIT 100";
 
 /**
@@ -638,6 +656,60 @@ Class hierarchy
         recipeConfig: [
             { op: "Ontology Summary", args: ["Auto", "Counts CSV", false, 10, false, "en", ""] },
             { op: "To Table", args: [",", "\\r\\n", true, "ASCII"] },
+        ],
+    },
+    {
+        name: "Ontology Summary: SKOS concept schemes, hierarchy, details and collections",
+        input: SKOS_TTL,
+        expectedMatch: /SKOS concept schemes +1\n {2}SKOS concepts +5\n {2}SKOS collections +1\n[\s\S]*\nConcept schemes\n {2}:scheme "Animals"\n {4}A small thesaurus\.\n {4}Concepts in scheme: 5\n {4}Top concepts: {7}:animal\n\nConcept hierarchy \(skos:broader\)\n {2}:animal "Animal"\n {4}:bird "Bird"\n {4}:mammal "Mammal"\n {6}:dog "Dog"\n {6}:wolf "Wolf"\n[\s\S]*\n {4}:mammal "Mammal"\n {6}Notation: {6}A\.1\n {6}Broader: {7}:animal\n {6}Also known as: Mammalian\n {6}Description: {3}Feeds its young with milk\.\n {6}In scheme: {5}:scheme\n {6}Narrower \(2\):\n[\s\S]*\n {6}:dog "Dog"\n {8}Broader: {7}:mammal\n {8}Related: {7}:wolf\n {8}In scheme: {5}:scheme\n {8}Mappings: {6}skos:exactMatch http:\/\/www\.wikidata\.org\/entity\/Q144\n[\s\S]*\nCollections\n {2}:pets "Pets"\n {4}:bird "Bird"\n {4}:dog "Dog"$/,
+        recipeConfig: [{ op: "Ontology Summary", args: ["Auto", "Text report", true, 10, true, "en", ""] }],
+    },
+    {
+        name: "Ontology Summary: a SKOS vocabulary leaves out the empty class sections",
+        input: SKOS_TTL,
+        unexpectedMatch: /Class hierarchy|Class details|no classes|no owl:Ontology/,
+        recipeConfig: [{ op: "Ontology Summary", args: ["Auto", "Text report", true, 10, true, "en", ""] }],
+    },
+    {
+        name: "Ontology Summary: SKOS Markdown is titled by the scheme and links concepts",
+        input: SKOS_TTL,
+        expectedMatch: /^# Animals\n[\s\S]*\[Concept hierarchy\]\(#concept-hierarchy\)[\s\S]*\n {2}- \[`:mammal`\]\(#mammal-mammal\) Mammal\n[\s\S]*\n### `:mammal` Mammal\n/,
+        recipeConfig: [{ op: "Ontology Summary", args: ["Auto", "Markdown", true, 10, true, "en", ""] }],
+    },
+    {
+        name: "Ontology Graph: SKOS concepts with broader, top concept, related, mapping and member edges",
+        input: SKOS_TTL,
+        expectedMatch: /^(?=[\s\S]*"id":"http:\/\/example\.org\/animals\/scheme","label":"Animals"[^}]*"group":"scheme")(?=[\s\S]*"id":"http:\/\/example\.org\/animals\/dog","label":"Dog"[^}]*"group":"concept")(?=[\s\S]*"from":"http:\/\/example\.org\/animals\/dog","to":"http:\/\/example\.org\/animals\/mammal","title":"skos:broader[^"]*","subClassOf":true,"broader":true)(?=[\s\S]*"from":"http:\/\/example\.org\/animals\/bird","to":"http:\/\/example\.org\/animals\/animal")(?=[\s\S]*"from":"http:\/\/example\.org\/animals\/animal","to":"http:\/\/example\.org\/animals\/scheme","label":"top concept of")(?=[\s\S]*"from":"http:\/\/example\.org\/animals\/dog","to":"http:\/\/example\.org\/animals\/wolf","label":"related"[^}]*"arrows":\{"to":\{"enabled":false\}\})(?=[\s\S]*"label":"exactMatch")(?=[\s\S]*"from":"http:\/\/example\.org\/animals\/pets","to":"http:\/\/example\.org\/animals\/dog","label":"member")(?![\s\S]*skos\/core#Concept")/,
+        recipeConfig: [
+            { op: "Ontology Graph", args: ["Auto", "Classes and properties", 200, "Label, else prefixed name", "Force-directed", "", "en", "TBox only"] },
+            { op: "JSON Minify", args: [] },
+        ],
+    },
+    {
+        name: "Ontology Graph: SKOS class hierarchy view has only the concept tree",
+        input: SKOS_TTL,
+        expectedMatch: /^\{"truncated":false,"totalNodes":6,"totalEdges":5,(?![\s\S]*"label":"(related|member|exactMatch)")/,
+        recipeConfig: [
+            { op: "Ontology Graph", args: ["Auto", "Class hierarchy", 200, "Prefixed name", "Hierarchical", "", "en", "TBox only"] },
+            { op: "JSON Minify", args: [] },
+        ],
+    },
+    {
+        name: "Ontology Graph: data that uses SKOS concepts is ABox",
+        input: SKOS_TTL,
+        expectedMatch: /^\{"truncated":false,"totalNodes":2,"totalEdges":1,[\s\S]*"from":"http:\/\/example\.org\/animals\/doc1","to":"http:\/\/example\.org\/animals\/dog","label":"dcterms:subject"/,
+        recipeConfig: [
+            { op: "Ontology Graph", args: ["Auto", "Classes and properties", 200, "Prefixed name", "Force-directed", "", "en", "ABox only"] },
+            { op: "JSON Minify", args: [] },
+        ],
+    },
+    {
+        name: "Ontology Graph: SKOS types go in the tooltip in the all triples view",
+        input: SKOS_TTL,
+        unexpectedMatch: /"to":"http:\/\/www\.w3\.org\/2004\/02\/skos\/core#Concept"/,
+        recipeConfig: [
+            { op: "Ontology Graph", args: ["Auto", "All triples", 200, "Prefixed name", "Force-directed", "", "en"] },
+            { op: "JSON Minify", args: [] },
         ],
     },
 ]);

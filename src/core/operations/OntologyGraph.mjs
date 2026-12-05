@@ -12,21 +12,32 @@ import {
 } from "../lib/RDF.mjs";
 import { readDescriptions, DESCRIPTION_PREDICATES } from "../lib/OntologyModel.mjs";
 import { inferredIndex, tripleKey } from "../lib/Reasoning.mjs";
+import {
+    readSkos, schemeTitle, SKOS_BROADER, SKOS_RELATED, SKOS_TOP_CONCEPT_OF, SKOS_MEMBER
+} from "../lib/SkosModel.mjs";
 
 const RDF = WELL_KNOWN_PREFIXES.rdf, RDFS = WELL_KNOWN_PREFIXES.rdfs, OWL = WELL_KNOWN_PREFIXES.owl;
 const OWL_THING = OWL + "Thing";
 const MAX_TOOLTIP_LINES = 12;
-const BUILT_IN = [RDF, RDFS, OWL];
 const MAX_DESCRIPTION_LENGTH = 600;
 const SKOS = WELL_KNOWN_PREFIXES.skos;
+/**
+ * Vocabularies whose types (owl:Class, skos:Concept, …) are shown in a node's
+ * tooltip rather than as an edge to a hub node, and whose instances are TBox.
+ */
+const BUILT_IN = [RDF, RDFS, OWL, SKOS];
 
 /** Annotations shown in tooltips after the descriptions, as [predicate, heading]. */
 const EXTRA_ANNOTATIONS = [
+    [SKOS + "notation", "Notation"],
     [SKOS + "altLabel", "Also known as"],
     ["http://www.geneontology.org/formats/oboInOwl#hasExactSynonym", "Also known as"],
     [SKOS + "example", "Example"],
     [SKOS + "scopeNote", "Scope note"],
     [SKOS + "note", "Note"],
+    [SKOS + "historyNote", "History note"],
+    [SKOS + "editorialNote", "Editorial note"],
+    [SKOS + "changeNote", "Change note"],
     [RDFS + "seeAlso", "See also"],
     [OWL + "deprecated", "Deprecated"],
 ];
@@ -53,6 +64,9 @@ const GROUPS = {
     "individual": { label: "Individual", background: "#e7dcf7", border: "#6f42c1", shape: "ellipse" },
     "resource": { label: "Resource", background: "#d1e7dd", border: "#2e7d4f", shape: "box" },
     "bnode": { label: "Blank node", background: "#e9ecef", border: "#6c757d", shape: "dot" },
+    "concept": { label: "Concept", background: "#d2f1ee", border: "#1a7f76", shape: "box" },
+    "scheme": { label: "Concept scheme", background: "#f1e4cf", border: "#8a5a14", shape: "box" },
+    "collection": { label: "Collection", background: "#eaf1cf", border: "#66781a", shape: "box" },
 };
 
 /**
@@ -97,6 +111,9 @@ class OntologyGraph extends Operation {
             "<li><b>Class hierarchy</b>: named classes, with an arrow from each class to its superclass (rdfs:subClassOf).</li>" +
             "<li><b>Classes and properties</b>: the hierarchy plus object properties (domain → range), datatype properties (domain → datatype) and someValuesFrom / allValuesFrom restrictions (dashed).</li>" +
             "<li><b>All triples</b>: every IRI and blank node, one edge per triple. Literal values, and types from the OWL/RDFS/RDF vocabularies (e.g. owl:Class), are shown in the node's tooltip and colour rather than as edges, to avoid hub nodes.</li></ul>" +
+            "<b>SKOS vocabularies</b> (thesauri, taxonomies, code lists) are drawn in the same views: concepts with an arrow to their broader concept (skos:broader / skos:narrower), " +
+            "and top concepts (or concepts with no broader concept) with an arrow to their concept scheme. 'Classes and properties' adds skos:related links, mappings (skos:exactMatch, …) and collection members. " +
+            "Concepts, schemes and collections count as TBox.<br><br>" +
             "<b>Show</b> picks the schema (TBox), the instance data (ABox) or both, in any view. " +
             "The TBox is classes, properties, the ontology header, and the restrictions and class expressions attached to them; everything else is ABox. " +
             "In the class views the ABox adds individuals with an 'a' edge to their class; 'Classes and properties' also draws property assertions between individuals. Literal values are shown in the tooltip.<br><br>" +
@@ -180,13 +197,20 @@ class OntologyGraph extends Operation {
         const labels = preferredLabels(ox, store, lang || "en");
         const graph = new GraphBuilder(prefixes, labels, labelMode === "Prefixed name", readAnnotations(select, lang), inferredIndex(store));
 
-        const terms = classifyTerms(select, store);
+        const skos = readSkos(select, { labelOf: iri => labels.get(iri) ?? null, ruleOf: (s, p, o) => graph.inferredRule([iriNode(s), iriNode(p), iriNode(o)]) });
+        // Concept schemes are often titled with dcterms:title rather than a label
+        for (const sc of skos?.schemes || []) {
+            const title = schemeTitle(sc, lang);
+            if (title && !labels.has(sc.iri)) labels.set(sc.iri, title);
+        }
+        const terms = classifyTerms(select, store, skos);
 
         if (view === "All triples") {
             buildTripleGraph(terms, graph, showTBox, showABox);
         } else {
             const withProperties = view === "Classes and properties";
             if (showTBox) buildClassGraph(select, graph, withProperties);
+            if (showTBox && skos) buildConceptGraph(skos, graph, withProperties);
             if (showABox) buildIndividuals(terms, graph, withProperties);
         }
         return JSON.stringify(graph.limit(Math.max(1, Math.floor(maxNodes) || 1)), null, 2);
@@ -263,11 +287,7 @@ class OntologyGraph extends Operation {
             .map(([, g]) => `<span style="display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;border:1px solid ${g.border};background:${g.background};border-radius:${g.shape === "box" ? "2px" : "50%"}"></span>${g.label}`)
             .join("") + (graph.edges.some(e => e.dashes === true) ? "<span style=\"margin-left:10px\">- - restriction</span>" : "") +
             (inferredCount ? `<span style="display:inline-block;width:24px;height:0;margin:0 4px 3px 10px;border-top:3px dashed ${INFERRED_COLOUR}"></span><span style="color:${INFERRED_COLOUR};font-weight:bold">inferred</span>` : "") +
-            (graph.edges.some(e => e.subClassOf) ?
-                "<span style=\"margin-left:10px\">Selected class:</span>" + Object.values(RELATIVES)
-                    .map(r => `<span style="display:inline-block;width:14px;height:0;margin:0 4px 3px 8px;border-top:${r.borderWidth}px solid ${r.color}"></span>${r.label}`)
-                    .join("") :
-                "");
+            relativesLegend(graph.edges);
 
         return `<style>
     #output-text .cm-content,
@@ -485,6 +505,35 @@ class OntologyGraph extends Operation {
 }
 
 /**
+ * Returns the legend for the colours of a selected node's relatives: its
+ * superclasses and subclasses, or broader and narrower concepts, or both.
+ *
+ * @param {Object[]} edges
+ * @returns {string} HTML
+ */
+function relativesLegend(edges) {
+    const classes = edges.some(e => e.subClassOf && !e.broader), concepts = edges.some(e => e.broader);
+    if (!classes && !concepts) return "";
+    const names = {
+        parent: [classes && "superclass", concepts && "broader"].filter(Boolean).join(" / "),
+        child: [classes && "subclass", concepts && "narrower"].filter(Boolean).join(" / "),
+    };
+    return `<span style="margin-left:10px">Selected ${classes && concepts ? "node" : classes ? "class" : "concept"}:</span>` + Object.entries(RELATIVES)
+        .map(([role, r]) => `<span style="display:inline-block;width:14px;height:0;margin:0 4px 3px 8px;border-top:${r.borderWidth}px solid ${r.color}"></span>${names[role]}`)
+        .join("");
+}
+
+/**
+ * Returns an RDF/JS-style term for an IRI.
+ *
+ * @param {string} value
+ * @returns {{termType: string, value: string}}
+ */
+function iriNode(value) {
+    return { termType: "NamedNode", value };
+}
+
+/**
  * Returns the id of the node with the most edges.
  *
  * @param {{nodes: Object[], edges: Object[]}} graph
@@ -645,15 +694,20 @@ class GraphBuilder {
      * @param {Object} [options]
      * @param {boolean} [options.dashes] - draw dashed (restrictions)
      * @param {string} [options.title] - tooltip text
-     * @param {boolean} [options.subClassOf] - true for an rdfs:subClassOf edge (subclass → superclass)
+     * @param {boolean} [options.subClassOf] - true for an rdfs:subClassOf edge (subclass → superclass),
+     *     or a skos:broader edge (narrower → broader concept)
+     * @param {boolean} [options.broader] - true for a skos:broader edge
+     * @param {boolean} [options.arrow] - false for an edge without an arrow head (symmetric links)
      * @param {string|null} [options.inferredBy] - the rule that inferred the edge's triple
      */
-    addEdge(from, to, label, { dashes = false, title = "", subClassOf = false, inferredBy = null } = {}) {
+    addEdge(from, to, label, { dashes = false, title = "", subClassOf = false, broader = false, arrow = true, inferredBy = null } = {}) {
         const key = `${from}\u0000${to}\u0000${label}`;
         if (!this.edges.has(key)) {
             this.edges.set(key, {
                 from, to, ...(label ? { label } : {}), ...(dashes ? { dashes: true } : {}), ...(title ? { title } : {}),
-                ...(subClassOf ? { subClassOf: true } : {}), ...(inferredBy ? { inferred: inferredBy } : {})
+                ...(subClassOf || broader ? { subClassOf: true } : {}), ...(broader ? { broader: true } : {}),
+                ...(arrow ? {} : { arrows: { to: { enabled: false } } }),
+                ...(inferredBy ? { inferred: inferredBy } : {})
             });
         }
     }
@@ -815,6 +869,56 @@ function buildClassGraph(select, graph, withProperties) {
 }
 
 /**
+ * Adds a SKOS vocabulary: concepts with an edge to each broader concept, and
+ * top concepts (or concepts with no broader concept) with an edge to their
+ * concept scheme. With properties, also skos:related links (no arrow head, as
+ * the relation is symmetric), mappings to other concepts or external IRIs, and
+ * collection members.
+ *
+ * @param {Object} skos - from readSkos()
+ * @param {GraphBuilder} graph
+ * @param {boolean} withProperties
+ */
+function buildConceptGraph(skos, graph, withProperties) {
+    const concept = value => graph.addNode(iriNode(value), "concept");
+    const scheme = value => graph.addNode(iriNode(value), "scheme");
+    const { parents } = skos.hierarchy;
+
+    for (const c of [...skos.concepts].sort()) concept(c);
+    for (const l of skos.broader) {
+        graph.addEdge(concept(l.from), concept(l.to), "", { broader: true, title: graph.edgeTooltip(SKOS_BROADER), inferredBy: l.inferredBy });
+    }
+    const topOf = new Set();
+    for (const t of skos.topConcepts) {
+        topOf.add(t.from);
+        graph.addEdge(concept(t.from), scheme(t.to), "top concept of", { title: graph.edgeTooltip(SKOS_TOP_CONCEPT_OF), inferredBy: t.inferredBy });
+    }
+    // Concepts with no broader concept, and not declared top concepts, are
+    // linked to their scheme so a flat code list is not a cloud of loose nodes.
+    for (const [c, schemes] of skos.inScheme) {
+        if (parents.has(c) || topOf.has(c)) continue;
+        for (const s of schemes) graph.addEdge(concept(c), scheme(s), "in scheme", { title: graph.edgeTooltip(SKOS + "inScheme") });
+    }
+    for (const s of skos.schemes) scheme(s.iri);
+    if (!withProperties) return;
+
+    for (const l of skos.related) {
+        graph.addEdge(concept(l.from), concept(l.to), "related", { arrow: false, title: graph.edgeTooltip(SKOS_RELATED), inferredBy: l.inferredBy });
+    }
+    for (const m of skos.mappings) {
+        const to = graph.addNode(iriNode(m.to), skos.concepts.has(m.to) ? "concept" : "resource");
+        graph.addEdge(concept(m.from), to, localName(m.property), { title: graph.edgeTooltip(m.property), inferredBy: m.inferredBy });
+    }
+    for (const col of skos.collections) {
+        const from = graph.addNode(iriNode(col.iri), "collection");
+        col.members.forEach((m, i) => {
+            const member = graph.addNode(iriNode(m), skos.concepts.has(m) ? "concept" : "collection");
+            graph.addEdge(from, member, col.ordered ? `member ${i + 1}` : "member", { title: graph.edgeTooltip(SKOS_MEMBER) });
+        });
+    }
+}
+
+/**
  * Splits the store's subjects into schema (TBox) and instance data (ABox).
  *
  * A SPARQL query finds the TBox terms: anything typed with an RDF/RDFS/OWL
@@ -826,12 +930,15 @@ function buildClassGraph(select, graph, withProperties) {
  * is done here because a SPARQL property path cannot be limited to blank nodes.
  * Every other subject is ABox, so untyped instance data counts as ABox.
  * IRIs that ABox triples are about or link to are drawn as individuals.
+ * SKOS concepts, concept schemes and collections are TBox: they are the
+ * vocabulary, and data that uses them (e.g. dcterms:subject) is ABox.
  *
  * @param {function(string): Map<string, Object>[]} select - runs a SPARQL SELECT
  * @param {Object} store
+ * @param {Object|null} skos - from readSkos()
  * @returns {{quads: Object[], isTBox: function(Object): boolean, groupOf: function(Object): string}}
  */
-function classifyTerms(select, store) {
+function classifyTerms(select, store, skos) {
     const key = t => (t.termType === "BlankNode" ? "_:" + t.value : t.value);
     const tbox = new Set(select(`SELECT DISTINCT ?t WHERE {
         { ?t a ?type FILTER(isIRI(?type) && ${IS_BUILT_IN("?type")} && ?type NOT IN (owl:NamedIndividual, owl:Thing)) }
@@ -840,6 +947,13 @@ function classifyTerms(select, store) {
         UNION { VALUES ?p { rdfs:subClassOf owl:equivalentClass owl:disjointWith } ?x ?p ?t FILTER(isIRI(?t)) }
     }`).map(r => key(r.get("t"))));
     const classes = new Set(select("SELECT DISTINCT ?c WHERE { { ?c a owl:Class } UNION { ?c a rdfs:Class } FILTER(isIRI(?c)) }").map(r => r.get("c").value));
+    const skosGroups = new Map();
+    if (skos) {
+        skos.concepts.forEach(c => skosGroups.set(c, "concept"));
+        skos.schemes.forEach(s => skosGroups.set(s.iri, "scheme"));
+        skos.collections.forEach(c => skosGroups.set(c.iri, "collection"));
+        skosGroups.forEach((group, iri) => tbox.add(iri));
+    }
 
     const quads = [...store.match()].filter(q => q.subject.termType !== "Quad" && q.object.termType !== "Quad");
     const bySubject = new Map();
@@ -866,7 +980,8 @@ function classifyTerms(select, store) {
         if (q.subject.termType === "NamedNode") individuals.add(q.subject.value);
         if (q.object.termType === "NamedNode" && q.predicate.value !== RDF + "type") individuals.add(q.object.value);
     }
-    const groupOf = t => (t.termType === "BlankNode" ? "bnode" : classes.has(t.value) ? "class" : individuals.has(t.value) && !isTBox(t) ? "individual" : "resource");
+    const groupOf = t => (t.termType === "BlankNode" ? "bnode" : classes.has(t.value) ? "class" : skosGroups.get(t.value) ??
+        (individuals.has(t.value) && !isTBox(t) ? "individual" : "resource"));
     return { quads, isTBox, groupOf };
 }
 

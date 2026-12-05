@@ -46,28 +46,50 @@ const MAX_EXPRESSION_DEPTH = 6;
  */
 export function readClassHierarchy(select, labelOf, isInferred = () => false) {
     const classes = new Set(select("SELECT DISTINCT ?c WHERE { { ?c a owl:Class } UNION { ?c a rdfs:Class } FILTER(isIRI(?c)) }").map(r => r.get("c").value));
-    const parents = new Map();
-    const children = new Map();
-    const inferredLinks = new Set();
+    const links = [];
     for (const r of select("SELECT DISTINCT ?c ?p WHERE { ?c rdfs:subClassOf ?p FILTER(isIRI(?c) && isIRI(?p) && ?c != ?p) }")) {
         const c = r.get("c").value, p = r.get("p").value;
         classes.add(c);
         if (p === OWL_THING) continue;
-        if (isInferred(c, p)) inferredLinks.add(c + " " + p);
+        links.push({ child: c, parent: p, inferred: isInferred(c, p) });
+    }
+    classes.delete(OWL_THING);
+    return buildHierarchy(classes, links, labelOf);
+}
+
+/**
+ * Builds a hierarchy from child → parent links: parents, children sorted by
+ * name, and roots. Members only reachable through a cycle get no root, so one
+ * member of each such cycle is made a root. Used for the class hierarchy
+ * (rdfs:subClassOf) and the SKOS concept hierarchy (skos:broader).
+ *
+ * @param {Set<string>} members - IRIs; the links' ends are added
+ * @param {{child: string, parent: string, inferred: boolean}[]} links
+ * @param {function(string): string|null} labelOf
+ * @returns {{classes: Set<string>, parents: Map<string, Set<string>>, children: Map<string, string[]>,
+ *     roots: string[], byName: function(string, string): number, inferredLinks: Set<string>}}
+ *     inferredLinks holds "child parent" for each inferred link
+ */
+export function buildHierarchy(members, links, labelOf) {
+    const classes = new Set(members);
+    const parents = new Map();
+    const children = new Map();
+    const inferredLinks = new Set();
+    for (const { child: c, parent: p, inferred } of links) {
+        classes.add(c);
         classes.add(p);
+        if (parents.get(c)?.has(p)) continue;
+        if (inferred) inferredLinks.add(c + " " + p);
         if (!parents.has(c)) parents.set(c, new Set());
         parents.get(c).add(p);
         if (!children.has(p)) children.set(p, []);
         children.get(p).push(c);
     }
-    classes.delete(OWL_THING);
 
     const sortKey = iri => (labelOf(iri) || localName(iri)).toLowerCase();
     const byName = (a, b) => sortKey(a).localeCompare(sortKey(b)) || (a < b ? -1 : a > b ? 1 : 0);
     for (const list of children.values()) list.sort(byName);
 
-    // Roots: classes without a named superclass. Classes only reachable through
-    // a subClassOf cycle get no root, so add one member of each such cycle.
     const roots = [...classes].filter(c => !parents.has(c)).sort(byName);
     const reached = new Set();
     const mark = c => {
