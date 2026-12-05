@@ -105,6 +105,35 @@ The Markdown links between its parts. A contents line under the title links to e
 
 The JSON output includes the same data (`classes`, `propertiesForAnyClass`, `propertiesMatchingNoClass`).
 
+## SKOS vocabularies
+
+A SKOS vocabulary (thesaurus, taxonomy, code list) has no classes: its terms are `skos:Concept`s, arranged by `skos:broader` / `skos:narrower` and grouped into `skos:ConceptScheme`s. Ontology Summary and Ontology Graph read this structure (`src/core/lib/SkosModel.mjs`) and show it in the same way as a class hierarchy.
+
+What counts as what:
+
+- **Concepts**: IRIs typed `skos:Concept` (or a subclass of it), or used with `skos:broader`, `skos:narrower`, `skos:topConceptOf` or `skos:hasTopConcept`.
+- **Concept schemes**: IRIs typed `skos:ConceptScheme`, or the object of `skos:inScheme` / `skos:topConceptOf`, or the subject of `skos:hasTopConcept`. The title is `dcterms:title`, `dc:title`, `skos:prefLabel` or `rdfs:label`, in that order.
+- **Collections**: `skos:Collection` / `skos:OrderedCollection`, with `skos:member` or `skos:memberList` (kept in order).
+- `skos:narrower` is read as the inverse of `skos:broader`, and `skos:hasTopConcept` as the inverse of `skos:topConceptOf`, so a file can use either direction or both. `skos:broaderTransitive` is not used for the hierarchy (it is the transitive closure, and would link every concept to all its ancestors).
+
+**Ontology Summary** adds these sections when the input has SKOS terms. With no classes, the empty class hierarchy and class details are left out, and the Markdown title is the first scheme's title.
+
+- **Concept schemes**: title, IRI, description, number of concepts in the scheme (`skos:inScheme` or top concept), and the top concepts.
+- **Concept hierarchy** (with 'Include class hierarchy'): narrower concepts indented under their broader concept, with 'Max tree depth' applied. Concepts with no broader concept are the roots.
+- **Concepts** (with 'Include class details'): one entry per concept in hierarchy order, with its path, notation, broader concepts, alternative labels (`skos:altLabel`), description (`skos:definition` and the other description predicates), scope notes, examples, notes (`skos:note`, history, editorial and change notes), related concepts, mappings (`skos:exactMatch`, `closeMatch`, `broadMatch`, `narrowMatch`, `relatedMatch`), schemes, and the narrower concepts as a tree. Notes are filtered by 'Language'; notations are always shown.
+- **Collections**: each collection and its members.
+- The counts add "SKOS concept schemes" and "SKOS collections". The JSON output adds `conceptSchemes`, `conceptHierarchy`, `concepts` and `collections`.
+
+**Ontology Graph** draws concepts (teal), schemes (brown) and collections (olive):
+
+- Both class views: an arrow from each concept to its broader concept, and from each top concept to its scheme ("top concept of"). A concept with no broader concept that is not a declared top concept gets an "in scheme" arrow to its scheme, so a flat code list is drawn as a star around the scheme rather than as unconnected nodes. In the Hierarchical layout the scheme is on the left. Clicking a concept highlights its broader and narrower concepts, as for classes.
+- 'Classes and properties' adds `skos:related` (no arrow head, because the relation is symmetric), mappings to other concepts or external IRIs, and collection members.
+- Concepts, schemes and collections count as **TBox**: they are the vocabulary. Data that uses them, such as `:doc1 dcterms:subject :dog`, is ABox.
+- `skos:Concept`, `skos:ConceptScheme` and the collection types are treated like `owl:Class`: in 'All triples' they are shown in the node's tooltip, not as a hub node that every concept links to.
+- Tooltips add `skos:notation` and the history, editorial and change notes to the annotations listed below.
+
+SKOS-XL labels (`skosxl:prefLabel` pointing to a label resource) are not read as labels.
+
 ## Ontology Graph
 
 Views:
@@ -271,7 +300,8 @@ Outputs: HTML (a table of checks with ✓ or a count, then the items of each fai
 
 ## Implementation
 
-- `src/core/lib/OntologyModel.mjs`: class hierarchy, class expressions, restrictions, descriptions, and property-to-class matching for Ontology Summary.
+- `src/core/lib/OntologyModel.mjs`: class hierarchy, class expressions, restrictions, descriptions, and property-to-class matching for Ontology Summary. `buildHierarchy` (roots, sorted children, cycles) is shared with the SKOS concept hierarchy.
+- `src/core/lib/SkosModel.mjs`: SKOS concepts, schemes, collections, broader/related/mapping links and per-concept details, for Ontology Summary and Ontology Graph.
 - `src/core/lib/Reasoning.mjs`: the rule table (`RULES`, `CHECKS`), `runRules` (the loop), `filterInferences` (the Hide options), `inferredIndex` (which triples are only inferred, and by which rules, used by Graph and Summary) and `withoutInferred`.
 - `src/core/lib/OntologyQuality.mjs`: the quality checks and their Text, Markdown and CSV formatters, shared by Ontology Quality Checks and Ontology Summary.
 - `src/core/lib/OntologyMarkdown.mjs`: Markdown escaping, and rendering through Render Markdown for the ops' HTML outputs. Each op sets `presentType` to `html` inside `present()` only for its HTML option, so the other outputs stay plain text.
