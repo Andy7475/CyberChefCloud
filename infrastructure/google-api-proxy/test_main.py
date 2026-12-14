@@ -141,6 +141,25 @@ class RelayTests(unittest.TestCase):
         call({"url": "https://vision.googleapis.com/v1/x"})
         self.assertEqual(post.call_count, 1)
 
+    @mock.patch("main.requests.request", return_value=google())
+    @mock.patch("main.requests.post", return_value=iam(["run.routes.invoke"]))
+    def test_caller_check_is_charged_to_the_project(self, post, _upstream):
+        status, _, _ = call({"url": "https://vision.googleapis.com/v1/x"})
+        self.assertEqual(status, 200)
+        self.assertEqual(post.call_args.kwargs["headers"]["x-goog-user-project"], "cyberchefcloud")
+
+    @mock.patch("main.requests.request", return_value=google())
+    @mock.patch("main.requests.post")
+    def test_caller_check_retries_without_quota_project_on_403(self, post, _upstream):
+        denied = mock.Mock(ok=False, status_code=403)
+        denied.json.return_value = {"error": {"code": 403, "status": "PERMISSION_DENIED",
+                                              "message": "Caller does not have required permission to use project"}}
+        post.side_effect = [denied, iam(["run.routes.invoke"])]
+        status, _, _ = call({"url": "https://vision.googleapis.com/v1/x"})
+        self.assertEqual(status, 200)
+        self.assertEqual(post.call_count, 2)
+        self.assertNotIn("x-goog-user-project", post.call_args.kwargs["headers"])
+
 
 if __name__ == "__main__":
     unittest.main()
