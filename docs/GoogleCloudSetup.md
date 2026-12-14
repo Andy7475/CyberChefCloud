@@ -17,7 +17,7 @@ This method uses your Google account and Google Identity Services to grant Cyber
 You must enable the APIs for any operation you intend to use.
 1. In the Cloud Console search bar, type the name of the API and select it, then click **Enable**.
    - For **Google Translate**: Enable "Cloud Translation API" (requires billing enabled).
-   - For **Speech-to-Text**: Enable "Cloud Speech-to-Text API".
+   - For **Speech-to-Text** (V1 and V2 / Chirp 3): Enable "Cloud Speech-to-Text API". V2 is regional: `GCloud Speech to Text V2` calls e.g. `us-speech.googleapis.com` for the chosen Location.
    - For **Read/List Bucket**: Enable "Cloud Storage JSON API" (usually enabled by default).
 
 ### Step 3: Configure the OAuth Consent Screen
