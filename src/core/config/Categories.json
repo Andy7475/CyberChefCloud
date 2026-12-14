@@ -560,6 +560,7 @@
             "GCloud Read File",
             "GCloud Write File",
             "GCloud Speech to Text",
+            "GCloud Speech to Text V2",
             "GCloud Text to Speech",
             "GCloud Document AI",
             "GCloud Vision Analyze",

@@ -14,6 +14,7 @@ When a new cloud operation is added that connects to a new API service, its endp
 
 ## Specific Services
 - `https://speech.googleapis.com` (Speech-to-Text)
+- `https://{location}-speech.googleapis.com`, e.g. `us-speech`, `eu-speech` (Speech-to-Text V2 / Chirp 3, regional; reached through the Google API relay)
 - `https://texttospeech.googleapis.com` (Text-to-Speech)
 - `https://translation.googleapis.com` (Translate)
 - `https://vision.googleapis.com` (Cloud Vision API)
