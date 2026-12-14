@@ -68,8 +68,9 @@ export function buildSegments(results) {
         if (words.length) {
             for (const w of words) {
                 const speaker = w.speakerLabel || null;
-                const start = durationSeconds(w.startOffset);
-                const end = durationSeconds(w.endOffset);
+                // The API leaves out offsets that are zero (protobuf JSON omits default values)
+                const start = durationSeconds(w.startOffset) ?? 0;
+                const end = durationSeconds(w.endOffset) ?? start;
                 const last = segments[segments.length - 1];
                 if (last && last.speaker === speaker && last._open) {
                     last.text += " " + w.word;

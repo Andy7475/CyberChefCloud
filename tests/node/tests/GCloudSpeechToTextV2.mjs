@@ -184,4 +184,14 @@ TestRegister.addApiTests([
         assert.strictEqual(speakerTranscript(built.segments), "[00:00] one\n[00:05] two");
         assert.strictEqual(formatTimestamp(3725.9), "01:02:05");
     }),
+
+    it("GCloud Speech to Text V2: a word with no startOffset (zero, left out by the API) starts at 00:00", () => {
+        // As returned by chirp_3: the first word has endOffset only
+        const built = buildSegments([{alternatives: [{transcript: "She achieves.", words: [
+            {word: "She", endOffset: "0.360s", speakerLabel: "1"},
+            {word: "achieves.", startOffset: "0.360s", endOffset: "0.840s", speakerLabel: "1"}
+        ]}], languageCode: "en"}]);
+        assert.deepStrictEqual(built.segments, [{speaker: "1", start: 0, end: 0.84, text: "She achieves."}]);
+        assert.strictEqual(speakerTranscript(built.segments), "[00:00] Speaker 1: She achieves.");
+    }),
 ]);
