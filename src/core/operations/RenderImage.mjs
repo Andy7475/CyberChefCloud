@@ -12,6 +12,18 @@ import Utils from "../Utils.mjs";
 import {isImage} from "../lib/FileType.mjs";
 
 /**
+ * Checks whether bytes are an SVG image: an <svg> tag, after an optional XML declaration,
+ * comments and document type.
+ *
+ * @param {byteArray} data
+ * @returns {boolean}
+ */
+function isSVG(data) {
+    const start = Utils.byteArrayToChars(data.slice(0, 4096));
+    return /^(?:\xef\xbb\xbf)?\s*(?:(?:<\?[^>]*>|<!--(?:(?!-->)[\s\S])*-->|<!DOCTYPE[^>[]*(?:\[[^\]]*\])?[^>]*>)\s*)*<svg[\s>]/i.test(start);
+}
+
+/**
  * Render Image operation
  */
 class RenderImage extends Operation {
@@ -24,7 +36,7 @@ class RenderImage extends Operation {
 
         this.name = "Render Image";
         this.module = "Image";
-        this.description = "Displays the input as an image. Supports the following formats:<br><br><ul><li>jpg/jpeg</li><li>png</li><li>gif</li><li>webp</li><li>bmp</li><li>ico</li></ul>";
+        this.description = "Displays the input as an image. Supports the following formats:<br><br><ul><li>jpg/jpeg</li><li>png</li><li>gif</li><li>webp</li><li>bmp</li><li>ico</li><li>svg</li></ul>SVG images are displayed without running any scripts or loading any links that they contain.";
         this.inputType = "string";
         this.outputType = "byteArray";
         this.presentType = "html";
@@ -44,6 +56,12 @@ class RenderImage extends Operation {
                 output: {
                     mime: "image"
                 }
+            },
+            {
+                pattern: "^\\s*(?:<\\?xml[^>]*>\\s*)?<svg[\\s>]",
+                flags: "i",
+                args: ["Raw"],
+                useful: true
             }
         ];
     }
@@ -70,12 +88,13 @@ class RenderImage extends Operation {
                 break;
             case "Raw":
             default:
-                input = Utils.strToByteArray(input);
+                // The input was decoded from UTF-8 if it is text, so encode it again
+                input = /^\ufeff?\s*</.test(input) ? Utils.strToUtf8ByteArray(input) : Utils.strToByteArray(input);
                 break;
         }
 
         // Determine file type
-        if (!isImage(input)) {
+        if (!isImage(input) && !isSVG(input)) {
             throw new OperationError("Invalid file type");
         }
 
@@ -90,6 +109,16 @@ class RenderImage extends Operation {
      */
     async present(data) {
         if (!data.length) return "";
+
+        if (isSVG(data)) {
+            // Browsers need the namespace to show an SVG as an image, but it is often left out
+            // of SVG copied from a web page
+            let svg = Utils.byteArrayToChars(data);
+            const tag = /<svg(?:"[^"]*"|'[^']*'|[^>"'])*>/i.exec(svg)?.[0] || "";
+            if (!/\sxmlns\s*=/.test(tag)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+            // In an <img>, browsers do not run scripts or load anything that the SVG refers to
+            return `<img style="max-width: 100%" src="data:image/svg+xml;base64,${toBase64(Utils.strToByteArray(svg))}">`;
+        }
 
         let dataURI = "data:";
 

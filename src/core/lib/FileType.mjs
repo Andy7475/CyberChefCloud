@@ -7,6 +7,7 @@
  *
  */
 import { FILE_SIGNATURES } from "./FileSignatures.mjs";
+import { detectModelFormat, MODEL_CATEGORY, MODEL_FILE_TYPES, THREEMF } from "./Model3DDetect.mjs";
 import { sendStatusMessage } from "../Utils.mjs";
 
 
@@ -83,7 +84,7 @@ function bytesMatch(sig, buf, offset = 0) {
  * @returns {string} type.mime - Mime type
  * @returns {string} [type.desc] - Description
  */
-export function detectFileType(buf, categories = Object.keys(FILE_SIGNATURES)) {
+export function detectFileType(buf, categories = [...Object.keys(FILE_SIGNATURES), MODEL_CATEGORY]) {
     if (buf instanceof ArrayBuffer) {
         buf = new Uint8Array(buf);
     }
@@ -109,6 +110,16 @@ export function detectFileType(buf, categories = Object.keys(FILE_SIGNATURES)) {
                 matchingFiles.push(filetype);
             }
         });
+    }
+
+    if (categories.includes(MODEL_CATEGORY)) {
+        const format = detectModelFormat(buf);
+        if (format) {
+            // First, as it is more specific than a match on the first bytes. A 3MF file can start
+            // in the same way as an Office document, as both are zips with a list of content types.
+            const others = format === THREEMF ? matchingFiles.filter(type => !type.extension.startsWith("docx")) : matchingFiles;
+            return [MODEL_FILE_TYPES[format], ...others];
+        }
     }
     return matchingFiles;
 }
@@ -275,7 +286,8 @@ export function extractFile(bytes, fileDetail, offset) {
  */
 export function resolveMimeType(input, mimeTypeArg) {
     if (mimeTypeArg === "Auto") {
-        const detected = detectFileType(input);
+        // Without 3D models: text formats such as OBJ are more useful to a language model as text/plain
+        const detected = detectFileType(input, Object.keys(FILE_SIGNATURES));
         if (detected && detected.length > 0) {
             return detected[0].mime;
         }

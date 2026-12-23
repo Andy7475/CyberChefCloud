@@ -32,6 +32,7 @@ After adding or renaming an operation, the generated config must be rebuilt (`np
   - `getGcpCredentials()`: `{authType, authString, quotaProject, defaultRegion, apiKey}` set by the `Authenticate Google Cloud` op.
   - `generateGCSDestinationUri`, `writeGCSText`, `writeGCSBytes`: GCS output helpers.
 - `src/core/lib/LocalLLM.mjs` + `src/core/lib/localllm/`: providers for browser-local models (no GCP auth; module `LocalAI`, category `Local AI`). Window-only browser APIs are reached from the worker via `MainThreadBridge.mjs` → `src/web/MainThreadHost.mjs`.
+- `src/core/lib/Model3D*.mjs`, `Model3MF.mjs` + `src/web/Model3DViewer.mjs`: 3D model ops (module `Model3D`, category `3D Models`). The viewer is a separate webpack entry, loaded by the presented HTML. See `docs/Model3DOperations.md`.
 - `src/web/mobile/`: the phone layout (`PhoneLayout.mjs`, `PhoneSheets.mjs`), styled by `src/web/stylesheets/layout/_phone.css` under `body.mobile`. See `docs/MobileUI.md`. When changing desktop UI elements, also run `tests/browser/03_phone_layout.js`.
 - `src/core/config/Categories.json`: ops must be listed here (in the `"Cloud"` category) to appear in the UI.
 - `src/web/html/index.html`: holds the **CSP `connect-src`** allow-list. A new Google endpoint that isn't covered there is blocked by the browser.
@@ -73,6 +74,7 @@ To add a new cloud operation end to end (op, CSP, category, tests), use the **`a
 - `LocalLLM.md`: browser-local LLMs (`Prompt Local LLM`, `Local LLM Models`): Chrome built-in Gemini Nano, GGUF via wllama, OPFS model store, model format compatibility, adding a provider.
 - `Homoglyphs.md`: Detect/Remove Homoglyphs ops and the "colour-code characters" editor setting (shared logic in `src/core/lib/Homoglyph.mjs`, data generated from Unicode confusables).
 - `MobileUI.md`: phone layout design (run screen, argument sheet, operation picker, My recipes), PWA, shared and captured input, and the manual device checklist. Decisions in `docs/adr/0001`, `0002`.
+- `Model3DOperations.md`: 3D model ops (formats, units, what is kept, why the viewer is separate, what was left out and why).
 - `OntologyOperations.md`: ontology/RDF ops (Oxigraph WASM store, supported formats, SPARQL, To Table chaining, vis-network graph, SKOS vocabularies).
 - `*_ResearchReport.md`, `GCS_SpeechToText_*`: background research and past plans.
 
