@@ -38,6 +38,7 @@ class FileDetailsPanel {
 
         dom.className = "cm-file-details";
         const fileThumb = require("../static/images/file-128x128.png");
+        const size = (this.fileDetails?.size ?? 0).toLocaleString();
         dom.innerHTML = `
             <div class="${this.hidden ? "file-details-toggle-hidden" : "file-details-toggle-shown"}"
                 data-toggle="tooltip"
@@ -55,8 +56,8 @@ class FileDetailsPanel {
                 </tr>
                 <tr>
                     <td>Size:</td>
-                    <td class="file-details-size" title="${Utils.escapeHtml(this.fileDetails?.size)} bytes">
-                        ${Utils.escapeHtml(this.fileDetails?.size)} bytes
+                    <td class="file-details-size" title="${size} bytes">
+                        ${size} bytes
                     </td>
                 </tr>
                 <tr>

@@ -698,13 +698,13 @@ self.loadFiles = function(filesData) {
             });
             lastInputNum = self.addInput(false, "file", {
                 name: files[i].name,
-                size: files[i].size.toLocaleString(),
+                size: files[i].size,
                 type: files[i].type || "unknown"
             }, activeTab);
         } else {
             lastInputNum = self.addInput(false, "file", {
                 name: files[i].name,
-                size: files[i].size.toLocaleString(),
+                size: files[i].size,
                 type: files[i].type || "unknown"
             });
         }
