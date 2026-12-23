@@ -162,6 +162,9 @@ module.exports = function (grunt) {
                 entryModules["modules/" + basename.split(".mjs")[0]] = path.resolve(file);
         });
 
+        // Not an operation module: runs on the page, and is loaded when a 3D model is first shown
+        entryModules["modules/Model3DViewer"] = path.resolve("./src/web/Model3DViewer.mjs");
+
         return entryModules;
     }
 

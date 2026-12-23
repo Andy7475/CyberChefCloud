@@ -187,6 +187,7 @@ import "./tests/ParseCSR.mjs";
 import "./tests/XXTEA.mjs";
 import "./tests/GoogleTranslate.mjs";
 import "./tests/LocalLLM.mjs";
+import "./tests/Model3D.mjs";
 import "./tests/Ontology.mjs";
 import "./tests/OntologyReasoning.mjs";
 import "./tests/RenderMarkdown.mjs";

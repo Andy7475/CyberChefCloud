@@ -6,11 +6,16 @@
 
 import Operation from "../Operation.mjs";
 import {detectFileType} from "../lib/FileType.mjs";
+import {MODEL_CATEGORY, MODEL_FILE_TYPES} from "../lib/Model3DDetect.mjs";
 import {FILE_SIGNATURES} from "../lib/FileSignatures.mjs";
 
+// 3D models are recognised by their content rather than a signature. They come last so that the
+// arguments of saved recipes still match their categories.
+const CATEGORIES = [...Object.keys(FILE_SIGNATURES), MODEL_CATEGORY];
+
 // Concat all supported extensions into a single flat list
-const exts = [].concat.apply([], Object.keys(FILE_SIGNATURES).map(cat =>
-    [].concat.apply([], FILE_SIGNATURES[cat].map(sig =>
+const exts = [].concat.apply([], CATEGORIES.map(cat =>
+    [].concat.apply([], (FILE_SIGNATURES[cat] || Object.values(MODEL_FILE_TYPES)).map(sig =>
         sig.extension.split(",")
     ))
 )).unique().sort().join(", ");
@@ -28,12 +33,12 @@ class DetectFileType extends Operation {
 
         this.name = "Detect File Type";
         this.module = "Default";
-        this.description = "Attempts to guess the MIME (Multipurpose Internet Mail Extensions) type of the data based on 'magic bytes'.<br><br>Currently supports the following file types: " +
+        this.description = "Attempts to guess the MIME (Multipurpose Internet Mail Extensions) type of the data based on 'magic bytes'. 3D models, most of which have none, are recognised by their content.<br><br>Currently supports the following file types: " +
             exts + ".";
         this.infoURL = "https://wikipedia.org/wiki/List_of_file_signatures";
         this.inputType = "ArrayBuffer";
         this.outputType = "string";
-        this.args = Object.keys(FILE_SIGNATURES).map(cat => {
+        this.args = CATEGORIES.map(cat => {
             return {
                 name: cat,
                 type: "boolean",
@@ -52,7 +57,7 @@ class DetectFileType extends Operation {
             categories = [];
 
         args.forEach((cat, i) => {
-            if (cat) categories.push(Object.keys(FILE_SIGNATURES)[i]);
+            if (cat) categories.push(CATEGORIES[i]);
         });
 
         const types = detectFileType(data, categories);

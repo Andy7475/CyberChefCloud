@@ -127,6 +127,7 @@ module.exports = {
         browser.waitForElementPresent("#input-text .cm-file-details", 10000).pause(500);
         expectState(browser, "summary");
         browser.expect.element("#phone-input-toggle .phone-input-summary").text.to.contain("TowelDay.jpeg");
+        browser.expect.element("#phone-input-toggle .phone-input-summary").text.to.contain("60 KB");
         browser.expect.element("#phone-input-toggle .phone-input-type").text.to.equal("image");
     },
 

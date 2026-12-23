@@ -606,6 +606,15 @@
         ]
     },
     {
+        "name": "3D Models",
+        "ops": [
+            "View 3D Model",
+            "Convert 3D Model",
+            "Transform 3D Model",
+            "Analyse 3D Model"
+        ]
+    },
+    {
         "name": "Other",
         "ops": [
             "Entropy",
