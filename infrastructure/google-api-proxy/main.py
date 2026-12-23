@@ -72,12 +72,17 @@ def caller_check(request):
     now = time.time()
     if _allowed_tokens.get(key, 0) > now:
         return None
-    resp = requests.post(
-        f"https://cloudresourcemanager.googleapis.com/v1/projects/{PROJECT_ID}:testIamPermissions",
-        headers={"Authorization": auth},
-        json={"permissions": [REQUIRED_PERMISSION]},
-        timeout=10,
-    )
+    url = f"https://cloudresourcemanager.googleapis.com/v1/projects/{PROJECT_ID}:testIamPermissions"
+    payload = {"permissions": [REQUIRED_PERMISSION]}
+    # Without x-goog-user-project, Google charges this call to the project that owns the token's
+    # OAuth client. For gcloud CLI tokens that is Google's shared project, whose Cloud Resource
+    # Manager quota is often used up (HTTP 429), so charge it to PROJECT_ID instead.
+    resp = requests.post(url, headers={"Authorization": auth, "x-goog-user-project": PROJECT_ID},
+                         json=payload, timeout=10)
+    if resp.status_code == 403:
+        # The caller may not be allowed to use PROJECT_ID for quota (serviceusage.services.use):
+        # check again, charged to their own OAuth client's project as before
+        resp = requests.post(url, headers={"Authorization": auth}, json=payload, timeout=10)
     if resp.ok and REQUIRED_PERMISSION in resp.json().get("permissions", []):
         _allowed_tokens[key] = now + CACHE_SECONDS
         return None
