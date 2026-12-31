@@ -164,6 +164,8 @@ module.exports = function (grunt) {
 
         // Not an operation module: runs on the page, and is loaded when a 3D model is first shown
         entryModules["modules/Model3DViewer"] = path.resolve("./src/web/Model3DViewer.mjs");
+        // The same, for the measuring tools on maps
+        entryModules["modules/MapMeasure"] = path.resolve("./src/web/MapMeasure.mjs");
 
         return entryModules;
     }

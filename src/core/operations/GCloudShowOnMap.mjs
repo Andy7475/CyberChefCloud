@@ -7,6 +7,7 @@
 import Operation from "../Operation.mjs";
 import OperationError from "../errors/OperationError.mjs";
 import { getGcpCredentials } from "../lib/GoogleCloud.mjs";
+import { addMeasuringTools } from "../lib/MapMeasureLoader.mjs";
 
 /**
  * GCloud Show on Map operation
@@ -26,7 +27,7 @@ class GCloudShowOnMap extends Operation {
             "<br><br>",
             "<b>Inputs:</b> A JSON array of locations, usually generated from Geocode or Places Search.",
             "<br>",
-            "<b>Outputs:</b> An interactive HTML map viewing all the inputted points.",
+            "<b>Outputs:</b> An interactive HTML map viewing all the inputted points. The <b>Distance</b>, <b>Angle</b> and <b>Area</b> buttons on the map measure between points that you click.",
             "<br><br>",
             "<b>Example:</b>",
             "<ul><li>Map output from <code>GCloud Places Search</code> visually.</li></ul>",
@@ -168,7 +169,7 @@ function initMap_${mapId}() {
     var bounds = new google.maps.LatLngBounds();
     var infoWindow = new google.maps.InfoWindow();
 
-    locations.forEach(function(loc) {
+    var markers = locations.map(function(loc) {
         var marker = new google.maps.Marker({
             position: { lat: loc.lat, lng: loc.lng },
             map: map,
@@ -183,11 +184,14 @@ function initMap_${mapId}() {
         }
         
         bounds.extend({ lat: loc.lat, lng: loc.lng });
+        return marker;
     });
 
     if (locations.length > 1) {
         map.fitBounds(bounds);
     }
+
+    ${addMeasuringTools("google(map, markers, infoWindow)")}
 }
 </script>`;
         } else {
@@ -224,6 +228,8 @@ function initOSM_${mapId}() {
     if (locations.length > 1) {
         map.fitBounds(group.getBounds().pad(0.1));
     }
+
+    ${addMeasuringTools("leaflet(map, L)")}
 }
 
 if (!window.L) {
