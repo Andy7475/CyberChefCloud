@@ -27,6 +27,7 @@ import "./tests/Categories.mjs";
 import "./tests/GCloudSpeechToText.mjs";
 import "./tests/GCloudSpeechToTextV2.mjs";
 import "./tests/GoogleApiRelay.mjs";
+import "./tests/GeoMeasure.mjs";
 
 const testStatus = {
     allTestsPassing: true,
