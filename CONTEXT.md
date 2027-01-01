@@ -113,6 +113,10 @@ _Avoid_: Provider, runtime
 **Model store**:
 The browser storage that holds the local model files the user has downloaded or imported.
 
+**Matte**:
+One opacity value per pixel that a background removal model gives: how much of each pixel belongs to the subject. Users see it as the **mask** output.
+_Avoid_: Segmentation, alpha map
+
 ### AI agent
 
 **Agent**:
