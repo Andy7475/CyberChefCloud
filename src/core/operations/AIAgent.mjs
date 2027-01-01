@@ -193,14 +193,14 @@ class AIAgent extends Operation {
 
     /**
      * Returns the value an argument takes when the LLM leaves it out: the
-     * first choice for list arguments, otherwise the configured value.
+     * default choice for list arguments, otherwise the configured value.
      * @param {Object} arg - CyberChef argument definition
      * @returns {*}
      */
     _defaultArgValue(arg) {
         if (!Array.isArray(arg.value)) return arg.value;
-        const first = arg.value[0];
-        return first?.value ?? (arg.type === "argSelector" ? first?.name : first) ?? "";
+        const choice = arg.value[arg.defaultIndex ?? 0];
+        return choice?.value ?? (arg.type === "argSelector" ? choice?.name : choice) ?? "";
     }
 
     /**

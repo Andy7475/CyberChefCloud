@@ -36,16 +36,13 @@ If you are developing new Cloud API capabilities (like the Google Translate oper
 
 ## Testing the Translate Operation
 
-1. With the local CyberChef instance open, type "Google Translate" into the **Operations** search bar in the top left.
-2. Drag the `Google Translate` operation into the **Recipe** column.
-3. In the **Input** column, type some text (e.g., "Hello world").
-4. In the `Google Translate` operation configuration:
-   - Make sure **Source Language** is correct (e.g., `en`).
-   - Make sure **Target Language** is correct (e.g., `es`).
-   - If using an API key, leave Auth Type as **API Key** and paste your API key into the **GCP Auth String** box.
-   - *(Note: Ensure your API key restrictions at console.cloud.google.com temporarily allow `http://localhost:8080/*`).*
-5. Check the **Manual Bake** checkbox at the bottom of the recipe column if it isn't checked by default, or just click **Bake!**.
-6. The translated output should appear in the **Output** column.
+1. With the local CyberChef instance open, type "Translate" into the **Operations** search bar in the top left and drag `Translate` into the **Recipe** column.
+2. In the **Input** column, type some text (e.g., "Hello world").
+3. Set **Target Language** (e.g., `es`).
+4. For `Run On` = **Local**, use desktop Chrome 138 or later and click **Bake!**. The first bake for a pair of languages downloads a language pack. If you are asked to click Bake again, do so: Chrome only starts a download just after a click, and detecting the language needs its own download first.
+5. For `Run On` = **GCloud**, add `Authenticate Google Cloud` above it and sign in with OAuth or an access token. Without it, the output says that you are not signed in.
+
+See `Translate.md` for how it works.
 
 ## Advanced Testing (Command Line)
 

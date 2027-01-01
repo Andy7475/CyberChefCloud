@@ -32,6 +32,7 @@ import "./tests/ImageMatte.mjs";
 import "./tests/RunLocation.mjs";
 import "./tests/LocalModels.mjs";
 import "./tests/SpeechToText.mjs";
+import "./tests/Translate.mjs";
 
 const testStatus = {
     allTestsPassing: true,

@@ -186,6 +186,7 @@ import "./tests/YARA.mjs";
 import "./tests/ParseCSR.mjs";
 import "./tests/XXTEA.mjs";
 import "./tests/GoogleTranslate.mjs";
+import "./tests/Translate.mjs";
 import "./tests/LocalLLM.mjs";
 import "./tests/RemoveImageBackground.mjs";
 import "./tests/Model3D.mjs";
