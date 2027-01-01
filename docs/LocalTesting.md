@@ -51,6 +51,16 @@ To ensure the CyberChef engine builds cleanly and passes its internal checks wit
 npm run test
 ```
 
+## What GitHub runs
+
+- **Pull requests** (`pull_requests.yml`): lint, unit and operation tests, a test build (`npx grunt prodtest`) and the browser tests (`npm run testui`). The Docker image is built in a separate job at the same time.
+- **Merges to master** (`master.yml`): the same tests on the full production build (`npx grunt prod`). This does not publish the site.
+- **Publishing** (`deploy-pages.yml`): started by hand. It makes its own build and does not wait for the tests.
+
+`npm run testui` runs two test files at once (`--workers=2` in `Gruntfile.js`), so a browser test must not depend on another file, or use a port that another file uses. Four at once made `13_phone_share_target.js` fail.
+
+After a test opens a file, wait until its details show `100%` before clicking Bake (`browserUtils.uploadFile` does this). Bake skips inputs that are still loading.
+
 ## End-to-End Browser Testing (Nightwatch)
 
 CyberChef is equipped with Nightwatch for end-to-end testing of features running in a real Chromium browser. This is extremely useful for Cloud Operations that cannot be easily tested within the headless NodeJS environment.

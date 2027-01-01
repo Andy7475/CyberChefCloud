@@ -259,6 +259,8 @@ function uploadFile(browser, filename) {
         document.getElementById("open-file").style.display = "none";
     });
     browser.waitForElementVisible("#input-text .cm-file-details");
+    // The details appear before the file has been read, and Bake skips inputs that are still loading
+    browser.expect.element("#input-text .cm-file-details .file-details-loaded").text.to.equal("100%");
 }
 
 /** @function
