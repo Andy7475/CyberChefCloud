@@ -14,6 +14,8 @@ CyberChefCloud is a fork of GCHQ's CyberChef that adds Google Cloud APIs (Transl
 | Install | `npm install` (runs postinstall patch tasks) |
 | Dev server | `npm run start` → http://localhost:8080 |
 | Production build | `npm run build` |
+| Production build for testing (no lint, no gzip/brotli copies) | `npx grunt prodtest` |
+| All browser tests on the production build, two files at a time | `npm run testui` |
 | Lint | `npm run lint` (ESLint via Grunt) |
 | Unit/operation tests | `npm test` (regenerates op config first, then runs `tests/node` + `tests/operations`) |
 | Browser E2E, one file | `npx nightwatch tests/browser/GCloudGeocode.js` (dev server must be running) |

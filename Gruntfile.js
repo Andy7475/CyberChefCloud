@@ -3,6 +3,7 @@
 const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const BundleAnalyzerPlugin = require("webpack-bundle-analyzer").BundleAnalyzerPlugin;
+const CompressionPlugin = require("compression-webpack-plugin");
 const glob = require("glob");
 const path = require("path");
 
@@ -31,6 +32,20 @@ module.exports = function (grunt) {
             "eslint", "clean:prod", "clean:config", "exec:generateConfig", "findModules", "webpack:web",
             "copy:standalone", "zip:standalone", "clean:standalone", "exec:calcDownloadHash", "chmod"
         ]);
+
+    grunt.registerTask("prodtest",
+        "Creates a production build for testing. The same as prod, without the lint and the pre-compressed (gzip and brotli) copies.",
+        [
+            "skipCompression", "clean:prod", "clean:config", "exec:generateConfig", "findModules", "webpack:web",
+            "copy:standalone", "zip:standalone", "clean:standalone", "exec:calcDownloadHash", "chmod"
+        ]);
+
+    grunt.registerTask("skipCompression",
+        "Stops Webpack from creating pre-compressed copies of files",
+        function() {
+            grunt.config.set("webpack.options.plugins",
+                webpackConfig.plugins.filter(plugin => !(plugin instanceof CompressionPlugin)));
+        });
 
     grunt.registerTask("node",
         "Compiles CyberChef into a single NodeJS module.",
@@ -392,7 +407,7 @@ module.exports = function (grunt) {
                 sync: true
             },
             browserTests: {
-                command: "./node_modules/.bin/nightwatch --env prod"
+                command: "./node_modules/.bin/nightwatch --env prod --workers=2"
             },
             setupNodeConsumers: {
                 command: chainCommands([
