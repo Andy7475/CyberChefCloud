@@ -34,12 +34,7 @@ function recipe(runOn) {
  * @param {number} ms
  */
 function waitForOutput(browser, text, ms) {
-    browser.waitUntil(async function () {
-        const output = await browser.execute(function () {
-            return window.app.manager.output.outputEditorView.state.doc.toString();
-        });
-        return output.includes(text);
-    }, ms, 500, `Output contains "${text}"`);
+    browser.expect.element("#output-text .cm-content").text.to.contain(text).before(ms);
 }
 
 module.exports = {
