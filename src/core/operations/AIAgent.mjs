@@ -179,6 +179,7 @@ class AIAgent extends Operation {
             case "binaryString":
             case "editableOption":
             case "option":
+            case "argSelector":
             case "toggleString":
                 return "STRING";
             case "number":
@@ -197,7 +198,9 @@ class AIAgent extends Operation {
      * @returns {*}
      */
     _defaultArgValue(arg) {
-        return Array.isArray(arg.value) ? (arg.value[0]?.value ?? arg.value[0] ?? "") : arg.value;
+        if (!Array.isArray(arg.value)) return arg.value;
+        const first = arg.value[0];
+        return first?.value ?? (arg.type === "argSelector" ? first?.name : first) ?? "";
     }
 
     /**
@@ -225,8 +228,8 @@ class AIAgent extends Operation {
                     (arg.type === "toggleString" ? ` [interpreted as ${arg.toggleValues[0]}]` : "")
             };
 
-            if ((arg.type === "option" || arg.type === "editableOption") && Array.isArray(arg.value)) {
-                const enumVals = arg.value.map(v => (typeof v === "object" ? v.value : v)).filter(v => typeof v === "string");
+            if (["option", "editableOption", "argSelector"].includes(arg.type) && Array.isArray(arg.value)) {
+                const enumVals = arg.value.map(v => (typeof v === "object" ? v.value ?? v.name : v)).filter(v => typeof v === "string");
                 if (enumVals.length > 0) propDef.enum = enumVals;
             }
 
@@ -294,7 +297,7 @@ class AIAgent extends Operation {
                 val = Number(val);
             } else if (arg.type === "boolean") {
                 val = Boolean(val);
-            } else if (arg.type === "option") {
+            } else if (arg.type === "option" || arg.type === "argSelector") {
                 // Accept any capitalisation, otherwise tell the model the valid values.
                 const allowed = arg.value.map(v => (typeof v === "object" ? v.value ?? v.name : v));
                 const match = allowed.find(v => String(v).toLowerCase() === String(val).toLowerCase());
