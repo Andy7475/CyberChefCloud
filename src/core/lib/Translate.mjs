@@ -1,6 +1,6 @@
 /**
- * Text translation, in the browser (Chrome's built-in translator) or with the
- * Google Cloud Translation API. Used by 'Translate' and 'Google Translate'.
+ * Text translation, in the browser (Chrome's built-in translator or downloaded
+ * models) or with the Google Cloud Translation API. Used by 'Translate' and 'Google Translate'.
  *
  * @author CyberChefCloud
  * @copyright Crown Copyright 2026
@@ -9,22 +9,17 @@
 
 import OperationError from "../errors/OperationError.mjs";
 import { gcpFetch } from "./GoogleCloud.mjs";
+import { translateWithFirefoxModels } from "./localai/FirefoxTranslation.mjs";
+import { translateWithLargeModel } from "./localai/LargeTranslation.mjs";
 import { requestMainThread } from "./MainThreadBridge.mjs";
 
 export const AUTO_DETECT = "auto";
 
-/** Languages Chrome's built-in translator supports. The Cloud API supports these and many more. */
-export const LANGUAGES = [
-    ["Arabic", "ar"], ["Bengali", "bn"], ["Bulgarian", "bg"], ["Chinese (Simplified)", "zh"],
-    ["Chinese (Traditional)", "zh-Hant"], ["Croatian", "hr"], ["Czech", "cs"], ["Danish", "da"],
-    ["Dutch", "nl"], ["English", "en"], ["Finnish", "fi"], ["French", "fr"], ["German", "de"],
-    ["Greek", "el"], ["Hebrew", "he"], ["Hindi", "hi"], ["Hungarian", "hu"], ["Indonesian", "id"],
-    ["Italian", "it"], ["Japanese", "ja"], ["Kannada", "kn"], ["Korean", "ko"], ["Lithuanian", "lt"],
-    ["Marathi", "mr"], ["Norwegian", "no"], ["Polish", "pl"], ["Portuguese", "pt"], ["Romanian", "ro"],
-    ["Russian", "ru"], ["Slovak", "sk"], ["Slovenian", "sl"], ["Spanish", "es"], ["Swedish", "sv"],
-    ["Tamil", "ta"], ["Telugu", "te"], ["Thai", "th"], ["Turkish", "tr"], ["Ukrainian", "uk"],
-    ["Vietnamese", "vi"]
-].map(([name, value]) => ({ name: `${name} (${value})`, value }));
+/** Values for the 'Local Translator' argument */
+export const CHROME_TRANSLATOR = "Chrome built-in";
+export const SMALL_MODELS = "Small (15 to 40 MB per language)";
+export const LARGE_MODEL = "Large (1.3 GB, 100 languages)";
+export const LOCAL_TRANSLATORS = ["Auto", CHROME_TRANSLATOR, SMALL_MODELS, LARGE_MODEL];
 
 /** Languages the Cloud API knows by a different code from Chrome */
 const GCLOUD_CODES = { "zh-Hant": "zh-TW" };
@@ -54,20 +49,30 @@ export async function translateWithGCloud(text, source, target) {
 }
 
 /**
- * Translates text on the user's device with the browser's built-in translator.
+ * Translates text on the user's device.
  *
  * @param {string} text
  * @param {string} source - Language code, or AUTO_DETECT to let the browser detect it.
  * @param {string} target - Language code.
+ * @param {string} [translator] - One of LOCAL_TRANSLATORS. Auto uses the browser's translator if it
+ *     can translate this pair, and otherwise downloads a Small model.
  * @param {function(string)} [onStatus] - Progress messages for the UI.
  * @returns {Promise<string>}
  */
-export function translateLocally(text, source, target, onStatus = () => {}) {
-    return requestMainThread("chromeTranslator.translate", {
-        text,
-        source: source === AUTO_DETECT ? null : source,
-        target
-    }, {
-        onProgress: p => onStatus(p.loaded === undefined ? p.status : `Downloading ${p.what}: ${Math.round(p.loaded * 100)}%`)
-    });
+export async function translateLocally(text, source, target, translator = "Auto", onStatus = () => {}) {
+    if (translator === LARGE_MODEL) return translateWithLargeModel(text, target, onStatus);
+
+    const onProgress = p => onStatus(`Downloading the ${p.what}: ${Math.round(p.loaded * 100)}%`);
+
+    if (source === AUTO_DETECT) {
+        source = await requestMainThread("chromeTranslator.detect", { text }, { onProgress });
+        onStatus(`Detected language: ${source}`);
+    }
+    if (source === target) return text;
+
+    if (translator === CHROME_TRANSLATOR || (translator !== SMALL_MODELS &&
+        await requestMainThread("chromeTranslator.canTranslate", { source, target }))) {
+        return requestMainThread("chromeTranslator.translate", { text, source, target }, { onProgress });
+    }
+    return translateWithFirefoxModels(text, source, target, onStatus);
 }

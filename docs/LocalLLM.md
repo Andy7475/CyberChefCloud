@@ -81,7 +81,7 @@ There are two ways to add a model:
 
 `requestMainThread(service, payload, {onProgress})` posts `{action: "mainThreadRequest", data: {id, service, payload, inputNum}}`. `WorkerWaiter` passes it to `handleMainThreadRequest`, which runs `SERVICES[service]` and replies with `mainThreadResponse` messages carrying the same `id`. Messages with `progress: true` go to `onProgress` and do not end the request. Any other operation that needs a `window`-only API can add a service to `MainThreadHost.mjs` and call `requestMainThread`.
 
-`Translate` also uses this bridge, for Chrome's built-in translator (`src/web/ChromeTranslator.mjs`, see `Translate.md`).
+`Translate` also uses this bridge, for Chrome's built-in translator (`src/web/ChromeTranslator.mjs`), and the GGUF provider and model store for its Large model. See `Translate.md`.
 
 ### Adding a provider
 

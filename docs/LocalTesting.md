@@ -39,7 +39,10 @@ If you are developing new Cloud API capabilities (like the Google Translate oper
 1. With the local CyberChef instance open, type "Translate" into the **Operations** search bar in the top left and drag `Translate` into the **Recipe** column.
 2. In the **Input** column, type some text (e.g., "Hello world").
 3. Set **Target Language** (e.g., `es`).
-4. For `Run On` = **Local**, use desktop Chrome 138 or later and click **Bake!**. The first bake for a pair of languages downloads a language pack. If you are asked to click Bake again, do so: Chrome only starts a download just after a click, and detecting the language needs its own download first.
+4. For `Run On` = **Local**, try each **Local Translator**:
+   - **Chrome built-in** needs desktop Chrome 138 or later. The first bake for a pair of languages downloads a language pack. If you are asked to click Bake again, do so: Chrome only starts a download just after a click, and detecting the language needs its own download first.
+   - **Small** works in any recent browser. Bake once, turn the network off and bake again to check that the model was kept.
+   - **Large** downloads 1.3 GB and can take about a minute for one sentence.
 5. For `Run On` = **GCloud**, add `Authenticate Google Cloud` above it and sign in with OAuth or an access token. Without it, the output says that you are not signed in.
 
 See `Translate.md` for how it works.

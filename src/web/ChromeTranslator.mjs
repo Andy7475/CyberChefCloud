@@ -8,10 +8,34 @@
  * @license Apache-2.0
  */
 
+import { splitPoint } from "../core/lib/SplitText.mjs";
+
 /** How long to wait for the browser to say whether a language pack exists. Some Chromium builds never answer. */
 const AVAILABILITY_TIMEOUT_MS = 10000;
 
-const USE_OTHER = "Use a recent Chrome, or set 'Run On' to GCloud.";
+const NO_DETECTION = "This browser cannot detect the language. Choose a Source Language.";
+
+/**
+ * Asks a Translator or LanguageDetector whether it can be used.
+ *
+ * @param {Object} API
+ * @param {Object} options
+ * @param {number} timeout
+ * @returns {Promise<string>} The browser's answer, or "unavailable" if it gives none.
+ */
+async function getAvailability(API, options, timeout) {
+    let timer;
+    const noAnswer = new Promise(resolve => {
+        timer = setTimeout(() => resolve("unavailable"), timeout);
+    });
+    try {
+        return await Promise.race([API.availability(options), noAnswer]);
+    } catch (e) {
+        return "unavailable"; // For example, a language code the browser does not know
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 /**
  * Creates a Translator or LanguageDetector, downloading its model if needed.
@@ -25,14 +49,7 @@ const USE_OTHER = "Use a recent Chrome, or set 'Run On' to GCloud.";
  * @returns {Promise<Object>}
  */
 async function createModel(API, options, what, unavailable, progress, timeout) {
-    let timer;
-    const availability = await Promise.race([
-        API.availability(options),
-        new Promise((resolve, reject) => {
-            timer = setTimeout(() => reject(new Error(`The browser's built-in translator did not respond. ${USE_OTHER}`)), timeout);
-        })
-    ]).finally(() => clearTimeout(timer));
-
+    const availability = await getAvailability(API, options, timeout);
     if (availability === "unavailable") throw new Error(unavailable);
     if (availability !== "available") progress({ what, loaded: 0 });
 
@@ -58,24 +75,6 @@ async function createModel(API, options, what, unavailable, progress, timeout) {
 }
 
 /**
- * Finds where to cut text that is too long: after the line, sentence or word
- * break nearest the middle, or at the middle if there is no break.
- *
- * @param {string} text
- * @returns {number}
- */
-function splitPoint(text) {
-    const middle = text.length / 2;
-    for (const pattern of [/\n+/g, /[.!?]\s+|[。！？]/g, /\s+/g]) {
-        const cuts = [...text.matchAll(pattern)].map(m => m.index + m[0].length).filter(i => i < text.length);
-        if (cuts.length) return cuts.reduce((a, b) => Math.abs(b - middle) < Math.abs(a - middle) ? b : a);
-    }
-    const cut = Math.floor(middle);
-    // Do not cut a character made of two code units in half
-    return /[\uDC00-\uDFFF]/.test(text[cut]) ? cut + 1 : cut;
-}
-
-/**
  * Translates text, in parts if it is over the translator's input limit.
  * White space at the ends of each part is kept as it was.
  *
@@ -96,42 +95,59 @@ async function translateText(translator, text) {
 
 export const TRANSLATOR_SERVICES = {
     /**
+     * Whether the browser's translator can translate between two languages on this device.
+     *
+     * @param {Object} payload - {source, target}
+     * @param {function(Object)} [progress] - Not used.
+     * @param {number} [timeout]
+     * @returns {Promise<boolean>}
+     */
+    async "chromeTranslator.canTranslate"({ source, target }, progress, timeout = AVAILABILITY_TIMEOUT_MS) {
+        const { Translator } = globalThis;
+        if (!Translator) return false;
+        return await getAvailability(Translator, { sourceLanguage: source, targetLanguage: target }, timeout) !== "unavailable";
+    },
+
+    /**
+     * Detects the language of text on the device.
+     *
+     * @param {Object} payload - {text}
+     * @param {function(Object)} progress - Sends {what, loaded} to the worker.
+     * @param {number} [timeout]
+     * @returns {Promise<string>} Language code.
+     */
+    async "chromeTranslator.detect"({ text }, progress, timeout = AVAILABILITY_TIMEOUT_MS) {
+        const { LanguageDetector } = globalThis;
+        if (!LanguageDetector) throw new Error(NO_DETECTION);
+        const detector = await createModel(LanguageDetector, {}, "language detector", NO_DETECTION, progress, timeout);
+        try {
+            // The start of the text is enough to recognise the language
+            const [best] = await detector.detect(text.slice(0, 2000));
+            if (!best || best.detectedLanguage === "und" || best.confidence < 0.5) {
+                throw new Error("Could not tell what language the input is in. Choose a Source Language.");
+            }
+            return best.detectedLanguage;
+        } finally {
+            detector.destroy();
+        }
+    },
+
+    /**
      * Translates text on the device.
      *
-     * @param {Object} payload - {text, source, target}; source is null to detect it.
-     * @param {function(Object)} progress - Sends {what, loaded} or {status} to the worker.
+     * @param {Object} payload - {text, source, target}
+     * @param {function(Object)} progress - Sends {what, loaded} to the worker.
      * @param {number} [timeout]
      * @returns {Promise<string>}
      */
     async "chromeTranslator.translate"({ text, source, target }, progress, timeout = AVAILABILITY_TIMEOUT_MS) {
-        const { Translator, LanguageDetector } = globalThis;
+        const { Translator } = globalThis;
         if (!Translator) {
-            throw new Error(`This browser has no built-in translator. ${USE_OTHER}`);
+            throw new Error("This browser has no built-in translator. Set 'Local Translator' to Auto or Small.");
         }
-
-        if (!source) {
-            if (!LanguageDetector) {
-                throw new Error("This browser cannot detect the language. Choose a Source Language.");
-            }
-            const detector = await createModel(LanguageDetector, {}, "language detector",
-                "This browser cannot detect the language. Choose a Source Language.", progress, timeout);
-            try {
-                // The start of the text is enough to recognise the language
-                const [best] = await detector.detect(text.slice(0, 2000));
-                if (!best || best.detectedLanguage === "und" || best.confidence < 0.5) {
-                    throw new Error("Could not tell what language the input is in. Choose a Source Language.");
-                }
-                source = best.detectedLanguage;
-            } finally {
-                detector.destroy();
-            }
-            progress({ status: `Detected language: ${source}` });
-        }
-        if (source === target) return text;
-
         const translator = await createModel(Translator, { sourceLanguage: source, targetLanguage: target },
             `${source} to ${target} language pack`,
-            `The browser's built-in translator cannot translate '${source}' to '${target}' on this device. Check the language codes, or set 'Run On' to GCloud.`,
+            `The browser's built-in translator cannot translate '${source}' to '${target}' on this device. Check the language codes, or set 'Local Translator' to Small.`,
             progress, timeout);
         try {
             return await translateText(translator, text);
