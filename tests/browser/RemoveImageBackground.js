@@ -1,7 +1,7 @@
 /**
- * End-to-end test for Remove Image Background with a real model.
+ * End-to-end tests for Remove Image Background.
  *
- * It downloads a 26 MB model from Hugging Face, so it only runs when asked to:
+ * The tests with the model download 26 MB from Hugging Face, so they only run when asked to:
  *   CYBERCHEF_TEST_LOCAL_MODELS=1 npx nightwatch tests/browser/RemoveImageBackground.js
  *
  * @author CyberChefCloud
@@ -34,7 +34,7 @@ function load(browser, output) {
  * @param {function(Object)} check - Called with {width, height, transparent, pixels}.
  */
 function bakeAndMeasure(browser, check) {
-    browser.click("#bake");
+    browserUtils.bake(browser);
     browser.waitForElementPresent("#output-html img", 120000);
     browser.executeAsync(function (done) {
         const img = new Image();
@@ -53,8 +53,10 @@ function bakeAndMeasure(browser, check) {
     }, [], ({ value }) => check(value));
 }
 
+/** Whether to run the tests that download a model. CI does not: Hugging Face limits shared networks. */
+const REAL_MODEL = !!process.env.CYBERCHEF_TEST_LOCAL_MODELS;
+
 module.exports = {
-    "@disabled": !process.env.CYBERCHEF_TEST_LOCAL_MODELS,
 
     before: browser => {
         browser
@@ -65,7 +67,17 @@ module.exports = {
             .click("#auto-bake-label");
     },
 
+    "Remove Image Background: input that is not an image is refused": browser => {
+        browserUtils.loadRecipe(browser, "Remove Image Background", "not an image", [MODEL, "Mask", "CPU (WebAssembly)"]);
+        browserUtils.bake(browser);
+        browser.expect.element("#output-text .cm-content").text.to.contain("The input is not an image").before(10000);
+    },
+
     "Remove Image Background: the background becomes transparent": browser => {
+        if (!REAL_MODEL) {
+            console.log("Skipping local model tests: set CYBERCHEF_TEST_LOCAL_MODELS=1 to run them.");
+            return;
+        }
         load(browser, "Transparent image");
         bakeAndMeasure(browser, result => {
             browser.assert.equal(result.width, result.height, "the image keeps its shape");
@@ -74,6 +86,7 @@ module.exports = {
     },
 
     "Remove Image Background: the mask is opaque": browser => {
+        if (!REAL_MODEL) return;
         load(browser, "Mask");
         bakeAndMeasure(browser, result => {
             browser.assert.equal(result.transparent, 0, "no pixel of the mask is see-through");

@@ -30,7 +30,7 @@ When a new cloud operation is added that connects to a new API service, its endp
 - `https://google-http-proxy-593556123914.europe-west2.run.app` (Google HTTP Proxy)
 
 ## Local model downloads (Local AI)
-- `https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co` (`Local LLM Models` → Download from URL, and the model downloads of `Remove Image Background`. Hugging Face `resolve/` URLs redirect to its LFS/Xet CDN hosts, which must also be allowed.)
+- `https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co` (`Local LLM Models` → Download from URL, and the models that `Speech to Text` and other local model operations download. Hugging Face `resolve/` URLs redirect to its LFS/Xet CDN hosts, which must also be allowed.)
 
 ## Installable app and phone capture (no new hosts)
 - The web app manifest (`manifest.webmanifest`) and service worker (`sw.js`) are served from the app's own origin. `manifest-src` falls back to `default-src 'self'`, and `worker-src 'self' blob:` already allows the service worker, so the CSP needs no change.

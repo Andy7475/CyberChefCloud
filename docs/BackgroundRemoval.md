@@ -48,4 +48,4 @@ To add a model, add an entry to `MATTE_MODELS` with its repository, a commit, th
 
 - `tests/node/tests/ImageMatte.mjs`: the pixel work.
 - `tests/operations/tests/RemoveImageBackground.mjs`: argument checks. No model runs in Node.
-- `tests/browser/RemoveImageBackground.js`: a real model in a browser. It downloads 26 MB, so it is skipped unless asked for. With the dev server running: `CYBERCHEF_TEST_LOCAL_MODELS=1 npx nightwatch tests/browser/RemoveImageBackground.js`
+- `tests/browser/RemoveImageBackground.js`: the operation in a browser. The part with a real model downloads 26 MB, so it is skipped unless asked for. With the dev server running: `CYBERCHEF_TEST_LOCAL_MODELS=1 npx nightwatch tests/browser/RemoveImageBackground.js`
