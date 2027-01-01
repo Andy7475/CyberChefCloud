@@ -78,6 +78,7 @@ To add a new cloud operation end to end (op, CSP, category, tests), use the **`a
 - `MobileUI.md`: phone layout design (run screen, argument sheet, operation picker, My recipes), PWA, shared and captured input, and the manual device checklist. Decisions in `docs/adr/0001`, `0002`.
 - `Model3DOperations.md`: 3D model ops (formats, units, what is kept, why the viewer is separate, what was left out and why).
 - `OntologyOperations.md`: ontology/RDF ops (Oxigraph WASM store, supported formats, SPARQL, To Table chaining, vis-network graph, SKOS vocabularies).
+- `TextSimilarity.md`: the `Text Similarity` op (ranks lines by meaning with a browser-local embedding model): how scores behave, the model comparison, limits, adding another source of vectors.
 - `*_ResearchReport.md`, `GCS_SpeechToText_*`: background research and past plans.
 
 ## Agent skills
