@@ -135,7 +135,7 @@ async function getFileHandleAt(dir, path, create = false) {
 }
 
 /**
- * Lists every file below a directory.
+ * Lists every file below a directory. Empty files are left out: see getRepoFile.
  *
  * @param {FileSystemDirectoryHandle} dir
  * @param {string} [prefix]
@@ -147,7 +147,8 @@ async function listFilesIn(dir, prefix = "") {
         if (handle.kind === "directory") {
             files.push(...await listFilesIn(handle, `${prefix}${name}/`));
         } else if (!name.endsWith(".crswap")) {
-            files.push({ name: `${prefix}${name}`, size: (await handle.getFile()).size });
+            const { size } = await handle.getFile();
+            if (size) files.push({ name: `${prefix}${name}`, size });
         }
     }
     return files;
@@ -165,7 +166,7 @@ export async function listModels() {
     for await (const [fileName, handle] of dir.entries()) {
         if (handle.kind === "directory") {
             const files = await listFilesIn(handle, `${fileName}/`);
-            // An empty folder is what a download that failed on its first file leaves behind
+            // A download that was cut off on its first file leaves a folder with nothing in it
             if (!files.length) continue;
             models.set(fileName, {
                 name: modelNameForFolder(fileName),
@@ -218,6 +219,9 @@ export async function saveRepoFile(modelName, path, data) {
 /**
  * Reads one file of a repository model.
  *
+ * The browser creates a file empty and fills it in when the write completes, so an empty file
+ * is a download that was cut off (for example by Cancel), and counts as not stored.
+ *
  * @param {string} modelName - As returned by repoModelName().
  * @param {string} path
  * @returns {Promise<File|undefined>} undefined if it is not stored.
@@ -225,7 +229,8 @@ export async function saveRepoFile(modelName, path, data) {
 export async function getRepoFile(modelName, path) {
     const dir = await getStoreDir();
     try {
-        return await (await getFileHandleAt(dir, `${folderForModel(modelName)}/${path}`)).getFile();
+        const file = await (await getFileHandleAt(dir, `${folderForModel(modelName)}/${path}`)).getFile();
+        return file.size ? file : undefined;
     } catch (e) {
         if (e.name === "NotFoundError") return undefined;
         throw e;
