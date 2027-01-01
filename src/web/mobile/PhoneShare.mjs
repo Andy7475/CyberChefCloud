@@ -11,7 +11,7 @@
  * @license Apache-2.0
  */
 
-import Utils from "../../core/Utils.mjs";
+import Utils, { debounce } from "../../core/Utils.mjs";
 import PhoneRecipes from "./PhoneRecipes.mjs";
 
 export const SHARE_CACHE = "ccc-shared-input";
@@ -219,8 +219,14 @@ class PhoneShare {
             }
         }
         this.layout.sheets.close();
-        // The Bake button bakes every input
-        document.getElementById("bake").click();
+        // Bake every input. Loading the recipe has queued an Auto Bake of the input on screen, which
+        // would cancel this bake, so this takes its place (same debounce id as App.stateChange).
+        debounce(function() {
+            this.progress = 0;
+            this.updateURL(true, null, true);
+            this.manager.worker.cancelBake(true, false);
+            this.manager.input.bakeAll();
+        }, 20, "stateChange", this.app, [])();
     }
 
 }
