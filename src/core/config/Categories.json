@@ -578,6 +578,7 @@
             "GCloud Phone Business Lookup",
             "GCloud Show on Map",
             "GCloud Knowledge Graph",
+            "Translate",
             "Google Translate",
             "Prompt LLM",
             "AI Agent",
@@ -588,6 +589,7 @@
     {
         "name": "Local AI",
         "ops": [
+            "Translate",
             "Prompt Local LLM",
             "Local LLM Models"
         ]

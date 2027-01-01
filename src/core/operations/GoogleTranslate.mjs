@@ -6,7 +6,7 @@
 
 import Operation from "../Operation.mjs";
 import OperationError from "../errors/OperationError.mjs";
-import { gcpFetch } from "../lib/GoogleCloud.mjs";
+import { translateWithGCloud } from "../lib/Translate.mjs";
 
 /**
  * Google Translate operation
@@ -31,7 +31,9 @@ class GoogleTranslate extends Operation {
             "<b>Example:</b>",
             "<ul><li>Input <code>Bonjour</code> with English as the Target Language -> Output <code>Hello</code>.</li></ul>",
             "<br>",
-            "<b>Requirements:</b> Requires a prior <code>Authenticate Google Cloud</code> operation."
+            "<b>Requirements:</b> Requires a prior <code>Authenticate Google Cloud</code> operation.",
+            "<br><br>",
+            "The <code>Translate</code> operation does the same and can also run in your browser without signing in."
         ].join("\n");
         this.infoURL = "https://cloud.google.com/translate/docs/reference/rest/v2/translate";
         this.inputType = "string";
@@ -61,26 +63,8 @@ class GoogleTranslate extends Operation {
 
         if (input.length === 0) return "";
 
-        const url = "https://translation.googleapis.com/language/translate/v2";
-
-        const body = {
-            q: input,
-            source: sourceLanguage,
-            target: targetLanguage,
-            format: "text"
-        };
-
         try {
-            const responseData = await gcpFetch(url, {
-                method: "POST",
-                body: body
-            });
-
-            if (responseData && responseData.data && responseData.data.translations && responseData.data.translations.length > 0) {
-                return responseData.data.translations[0].translatedText;
-            }
-
-            throw new OperationError("Error: Unexpected response format from Google Translation API.");
+            return await translateWithGCloud(input, sourceLanguage, targetLanguage);
         } catch (e) {
             if (e.name === "OperationError") throw e;
             throw new OperationError(e.message || e.toString() +

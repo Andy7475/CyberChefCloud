@@ -9,6 +9,8 @@
  * @license Apache-2.0
  */
 
+import { TRANSLATOR_SERVICES } from "./ChromeTranslator.mjs";
+
 /**
  * Returns Chrome's built-in Prompt API entry point, if the browser has one.
  *
@@ -32,6 +34,8 @@ function expectedInputsFor(media) {
 }
 
 const SERVICES = {
+    ...TRANSLATOR_SERVICES,
+
     /**
      * Reports whether Chrome's built-in model can be used.
      *

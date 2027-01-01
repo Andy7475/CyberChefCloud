@@ -70,6 +70,7 @@ To add a new cloud operation end to end (op, CSP, category, tests), use the **`a
 - `LocalTesting.md`, `how to test with an LLM.md`: dev server, Nightwatch, and agent-specific testing lessons.
 - `GoogleCloudSetup.md`, `GCloudGCSSetup.md`: user-facing GCP project, OAuth, bucket, and IAM setup.
 - `GCloudAuthenticationArchitecture.md`: why auth works the way it does (quota project header, toggleString).
+- `LocalOrGCloudOperations.md`: the "Run On" argument for operations that work either in the browser or with a Google Cloud API (`src/core/lib/RunLocation.mjs`), including the sign-in check.
 - `GCloudServiceAccountLessonsLearned.md`: service agents, cross-project GCS access, LRO polling URL format.
 - `Troubleshooting.md`: 401/403 IAM problems.
 - `LocalLLM.md`: browser-local LLMs (`Prompt Local LLM`, `Local LLM Models`): Chrome built-in Gemini Nano, GGUF via wllama, OPFS model store, model format compatibility, adding a provider.
@@ -78,6 +79,7 @@ To add a new cloud operation end to end (op, CSP, category, tests), use the **`a
 - `MobileUI.md`: phone layout design (run screen, argument sheet, operation picker, My recipes), PWA, shared and captured input, and the manual device checklist. Decisions in `docs/adr/0001`, `0002`.
 - `Model3DOperations.md`: 3D model ops (formats, units, what is kept, why the viewer is separate, what was left out and why).
 - `OntologyOperations.md`: ontology/RDF ops (Oxigraph WASM store, supported formats, SPARQL, To Table chaining, vis-network graph, SKOS vocabularies).
+- `Translate.md`: the Translate operation (Chrome's built-in translator or the Cloud Translation API), its limits, and what its tests cover.
 - `*_ResearchReport.md`, `GCS_SpeechToText_*`: background research and past plans.
 
 ## Agent skills
