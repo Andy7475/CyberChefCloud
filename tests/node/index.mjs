@@ -29,6 +29,7 @@ import "./tests/GCloudSpeechToTextV2.mjs";
 import "./tests/GoogleApiRelay.mjs";
 import "./tests/GeoMeasure.mjs";
 import "./tests/ImageMatte.mjs";
+import "./tests/TextEmbedding.mjs";
 import "./tests/RunLocation.mjs";
 import "./tests/LocalModels.mjs";
 import "./tests/SpeechToText.mjs";

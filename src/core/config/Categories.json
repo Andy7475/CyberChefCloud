@@ -593,6 +593,7 @@
             "Translate",
             "Prompt Local LLM",
             "Local LLM Models",
+            "Text Similarity",
             "Speech to Text",
             "Remove Image Background"
         ]

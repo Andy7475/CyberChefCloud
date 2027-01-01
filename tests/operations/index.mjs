@@ -189,6 +189,7 @@ import "./tests/GoogleTranslate.mjs";
 import "./tests/Translate.mjs";
 import "./tests/LocalLLM.mjs";
 import "./tests/RemoveImageBackground.mjs";
+import "./tests/TextSimilarity.mjs";
 import "./tests/Model3D.mjs";
 import "./tests/Ontology.mjs";
 import "./tests/OntologyReasoning.mjs";
