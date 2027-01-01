@@ -73,6 +73,7 @@ To add a new cloud operation end to end (op, CSP, category, tests), use the **`a
 - `GCloudServiceAccountLessonsLearned.md`: service agents, cross-project GCS access, LRO polling URL format.
 - `Troubleshooting.md`: 401/403 IAM problems.
 - `LocalLLM.md`: browser-local LLMs (`Prompt Local LLM`, `Local LLM Models`): Chrome built-in Gemini Nano, GGUF via wllama, OPFS model store, model format compatibility, adding a provider.
+- `BackgroundRemoval.md`: `Remove Image Background` (local model): model choice and licences, output details, adding a model.
 - `Homoglyphs.md`: Detect/Remove Homoglyphs ops and the "colour-code characters" editor setting (shared logic in `src/core/lib/Homoglyph.mjs`, data generated from Unicode confusables).
 - `MapMeasuring.md`: the measuring tools on maps (use, accuracy, adding them to another map).
 - `MobileUI.md`: phone layout design (run screen, argument sheet, operation picker, My recipes), PWA, shared and captured input, and the manual device checklist. Decisions in `docs/adr/0001`, `0002`.

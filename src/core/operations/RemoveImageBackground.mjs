@@ -8,8 +8,8 @@ import Operation from "../Operation.mjs";
 import OperationError from "../errors/OperationError.mjs";
 import { isImage } from "../lib/FileType.mjs";
 import { toBase64 } from "../lib/Base64.mjs";
-import { isWorkerEnvironment } from "../Utils.mjs";
-import { MATTE_MODELS, removeBackground } from "../lib/BackgroundRemoval.mjs";
+import { MATTE_MODELS, removeBackground } from "../lib/localai/BackgroundRemoval.mjs";
+import { DEVICES } from "../lib/localai/TransformersRuntime.mjs";
 
 const OUTPUTS = ["Transparent image", "Mask"];
 
@@ -40,6 +40,8 @@ class RemoveImageBackground extends Operation {
             "<li><b>Transparent image</b>: a PNG the same size as the input with the background made transparent.</li>",
             "<li><b>Mask</b>: a greyscale PNG in which white is kept and black is removed.</li>",
             "</ul>",
+            "<b>Device:</b> the CPU takes roughly 5 to 15 seconds an image. The GPU can be faster, but ORMBG then needs a larger download (176 MB).",
+            "<br><br>",
             "Results are best when the image has one clear subject. Check the result before you rely on it to hide something: the model can leave parts of the background in."
         ].join("\n");
         this.infoURL = "https://wikipedia.org/wiki/Image_matting";
@@ -57,6 +59,13 @@ class RemoveImageBackground extends Operation {
                 "name": "Output",
                 "type": "option",
                 "value": OUTPUTS
+            },
+            {
+                "name": "Device",
+                "type": "option",
+                "value": DEVICES,
+                // CPU: a small download, and quick enough for one image
+                "defaultIndex": DEVICES.indexOf("CPU (WebAssembly)")
             }
         ];
     }
@@ -67,7 +76,7 @@ class RemoveImageBackground extends Operation {
      * @returns {ArrayBuffer}
      */
     async run(input, args) {
-        const [modelLabel, output] = args;
+        const [modelLabel, output, device] = args;
 
         const mimeType = input && input.byteLength ? isImage(input) : false;
         if (!mimeType) throw new OperationError("The input is not an image. Open a PNG, JPEG, WebP or other image file as the input.");
@@ -78,10 +87,8 @@ class RemoveImageBackground extends Operation {
         return removeBackground(input, {
             mimeType,
             model,
-            maskOnly: output === "Mask",
-            onStatus: msg => {
-                if (isWorkerEnvironment()) self.sendStatusMessage(msg);
-            }
+            device,
+            maskOnly: output === "Mask"
         });
     }
 

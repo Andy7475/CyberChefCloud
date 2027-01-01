@@ -20,13 +20,13 @@ TestRegister.addTests([
         name: "Remove Image Background: needs an input",
         input: "",
         expectedOutput: NOT_IMAGE,
-        recipeConfig: [{ op: "Remove Image Background", args: [MODEL, "Transparent image"] }]
+        recipeConfig: [{ op: "Remove Image Background", args: [MODEL, "Transparent image", "Auto"] }]
     },
     {
         name: "Remove Image Background: refuses input that is not an image",
         input: "Hello",
         expectedOutput: NOT_IMAGE,
-        recipeConfig: [{ op: "Remove Image Background", args: [MODEL, "Transparent image"] }]
+        recipeConfig: [{ op: "Remove Image Background", args: [MODEL, "Transparent image", "Auto"] }]
     },
     {
         name: "Remove Image Background: refuses an unknown model",
@@ -34,7 +34,7 @@ TestRegister.addTests([
         expectedOutput: "Unknown model 'Nope'.",
         recipeConfig: [
             { op: "From Hex", args: ["None"] },
-            { op: "Remove Image Background", args: ["Nope", "Transparent image"] }
+            { op: "Remove Image Background", args: ["Nope", "Transparent image", "Auto"] }
         ]
     },
     {
@@ -43,7 +43,7 @@ TestRegister.addTests([
         expectedOutput: "Remove Image Background only works in the CyberChefCloud web app, in a browser with OffscreenCanvas (recent Chrome, Edge, Firefox or Safari).",
         recipeConfig: [
             { op: "From Hex", args: ["None"] },
-            { op: "Remove Image Background", args: [MODEL, "Transparent image"] }
+            { op: "Remove Image Background", args: [MODEL, "Transparent image", "Auto"] }
         ]
     }
 ]);
