@@ -16,6 +16,8 @@
  * @license Apache-2.0
  */
 
+import { decodeToMono } from "../AudioDecode.mjs";
+
 export const WAV_SAMPLE_RATE = 16000;
 
 /**
@@ -207,7 +209,7 @@ class PhoneMicrophone {
                     this.app.alert("Nothing was recorded.", 4000);
                     return;
                 }
-                const pcm = await PhoneMicrophone.decodeToMono(await blob.arrayBuffer(), WAV_SAMPLE_RATE);
+                const pcm = await decodeToMono(await blob.arrayBuffer(), WAV_SAMPLE_RATE);
                 this.save(pcm);
             } catch (err) {
                 this.app.alert(`The recording could not be saved: ${err.message}`, 6000);
@@ -241,26 +243,6 @@ class PhoneMicrophone {
         const wav = PhoneMicrophone.encodeWav(pcm, WAV_SAMPLE_RATE);
         const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
         this.layout.input.loadFiles([new File([wav], `recording-${stamp}.wav`, {type: "audio/wav"})]);
-    }
-
-
-    /**
-     * Decodes a compressed recording (WebM/Opus, MP4/AAC) at the given sample rate and mixes it
-     * to mono. decodeAudioData resamples to its context's rate.
-     *
-     * @param {ArrayBuffer} data
-     * @param {number} sampleRate
-     * @returns {Promise<Float32Array>}
-     */
-    static async decodeToMono(data, sampleRate) {
-        const context = new OfflineAudioContext(1, 1, sampleRate);
-        const decoded = await context.decodeAudioData(data);
-        const mono = new Float32Array(decoded.length);
-        for (let c = 0; c < decoded.numberOfChannels; c++) {
-            const channel = decoded.getChannelData(c);
-            for (let i = 0; i < mono.length; i++) mono[i] += channel[i] / decoded.numberOfChannels;
-        }
-        return mono;
     }
 
 

@@ -30,6 +30,8 @@ import "./tests/GoogleApiRelay.mjs";
 import "./tests/GeoMeasure.mjs";
 import "./tests/TextEmbedding.mjs";
 import "./tests/RunLocation.mjs";
+import "./tests/LocalModels.mjs";
+import "./tests/SpeechToText.mjs";
 import "./tests/Translate.mjs";
 
 const testStatus = {

@@ -1,5 +1,5 @@
 /**
- * Local AI operation tests (Prompt Local LLM, Local LLM Models).
+ * Local AI operation tests (Prompt Local LLM, Local LLM Models, Speech to Text).
  *
  * The models themselves only run in a browser, so these cover argument
  * checks and the messages shown when the browser features are missing.
@@ -11,6 +11,7 @@
 import TestRegister from "../../lib/TestRegister.mjs";
 
 const PROMPT_ARGS = ["You are a helpful AI assistant.", "Auto", "", "Auto", 1024, 0.7, 4096];
+const SPEECH_ARGS = ["Local", "Text", "onnx-community/whisper-base", "Detect", "Transcribe", "Auto", "auto", "chirp_3", "us", false];
 const NO_OPFS = "Local model storage needs a browser with the Origin Private File System (recent Chrome, Edge, Firefox or Safari).";
 
 TestRegister.addTests([
@@ -55,5 +56,29 @@ TestRegister.addTests([
         input: "",
         expectedOutput: "Enter an https:// URL to a model file.",
         recipeConfig: [{ op: "Local LLM Models", args: ["Download from URL", "http://example.com/m.gguf", ""] }]
+    },
+    {
+        name: "Speech to Text: needs input",
+        input: "",
+        expectedOutput: "The input is empty. Open an audio file as the input.",
+        recipeConfig: [{ op: "Speech to Text", args: SPEECH_ARGS }]
+    },
+    {
+        name: "Speech to Text: Local needs the web app",
+        input: "RIFF",
+        expectedOutput: "This feature needs the browser UI thread (service 'audio.decode') and only works in the CyberChefCloud web app.",
+        recipeConfig: [{ op: "Speech to Text", args: SPEECH_ARGS }]
+    },
+    {
+        name: "Speech to Text: Local does not read gs:// URIs",
+        input: "gs://bucket/talk.mp3",
+        expectedOutput: "Local needs the audio itself, not a gs:// URI. Put 'GCloud Read File' before this operation, or set 'Run On' to GCloud.",
+        recipeConfig: [{ op: "Speech to Text", args: SPEECH_ARGS }]
+    },
+    {
+        name: "Speech to Text: an unknown model name is refused",
+        input: "RIFF",
+        expectedOutput: "'whisper' is not a model. Choose one from the list, or enter a Hugging Face repository such as 'onnx-community/whisper-tiny'.",
+        recipeConfig: [{ op: "Speech to Text", args: [...SPEECH_ARGS.slice(0, 2), "whisper", ...SPEECH_ARGS.slice(3)] }]
     }
 ]);

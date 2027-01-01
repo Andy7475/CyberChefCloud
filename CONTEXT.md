@@ -104,7 +104,7 @@ _Avoid_: Backend, proxy, server
 ### Local AI
 
 **Local model**:
-A language model that runs inside the user's browser, so no data is sent to a cloud service.
+A machine learning model, such as a language model or a speech model, that runs inside the user's browser, so no data is sent to a cloud service.
 
 **Backend**:
 The engine that runs a local model, such as Chrome built-in (Gemini Nano) or GGUF.

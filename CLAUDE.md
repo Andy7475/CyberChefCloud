@@ -32,6 +32,7 @@ After adding or renaming an operation, the generated config must be rebuilt (`np
   - `getGcpCredentials()`: `{authType, authString, quotaProject, defaultRegion, apiKey}` set by the `Authenticate Google Cloud` op.
   - `generateGCSDestinationUri`, `writeGCSText`, `writeGCSBytes`: GCS output helpers.
 - `src/core/lib/LocalLLM.mjs` + `src/core/lib/localllm/`: providers for browser-local models (no GCP auth; module `LocalAI`, category `Local AI`). Window-only browser APIs are reached from the worker via `MainThreadBridge.mjs` → `src/web/MainThreadHost.mjs`.
+- `src/core/lib/localai/TransformersRuntime.mjs`: runs ONNX models in the browser for any task (`loadModel`), used by `SpeechToText`. Never import `@huggingface/transformers` directly. See `docs/LocalModels.md`.
 - `src/core/lib/Model3D*.mjs`, `Model3MF.mjs` + `src/web/Model3DViewer.mjs`: 3D model ops (module `Model3D`, category `3D Models`). The viewer is a separate webpack entry, loaded by the presented HTML. See `docs/Model3DOperations.md`.
 - `src/web/MapMeasure.mjs` + `src/core/lib/GeoMeasure.mjs`: distance, angle and area tools on the maps of `ShowOnMap` and `GCloudShowOnMap`. Also a separate webpack entry. See `docs/MapMeasuring.md`.
 - `src/web/mobile/`: the phone layout (`PhoneLayout.mjs`, `PhoneSheets.mjs`), styled by `src/web/stylesheets/layout/_phone.css` under `body.mobile`. See `docs/MobileUI.md`. When changing desktop UI elements, also run `tests/browser/03_phone_layout.js`.
@@ -74,6 +75,7 @@ To add a new cloud operation end to end (op, CSP, category, tests), use the **`a
 - `GCloudServiceAccountLessonsLearned.md`: service agents, cross-project GCS access, LRO polling URL format.
 - `Troubleshooting.md`: 401/403 IAM problems.
 - `LocalLLM.md`: browser-local LLMs (`Prompt Local LLM`, `Local LLM Models`): Chrome built-in Gemini Nano, GGUF via wllama, OPFS model store, model format compatibility, adding a provider.
+- `LocalModels.md`: the pattern for operations that run a model in the browser with Transformers.js (speech to text, images...): adding one, model storage, GPU or CPU, testing.
 - `Homoglyphs.md`: Detect/Remove Homoglyphs ops and the "colour-code characters" editor setting (shared logic in `src/core/lib/Homoglyph.mjs`, data generated from Unicode confusables).
 - `MapMeasuring.md`: the measuring tools on maps (use, accuracy, adding them to another map).
 - `MobileUI.md`: phone layout design (run screen, argument sheet, operation picker, My recipes), PWA, shared and captured input, and the manual device checklist. Decisions in `docs/adr/0001`, `0002`.

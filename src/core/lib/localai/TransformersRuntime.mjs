@@ -193,6 +193,25 @@ export function progressReporter(name, onStatus) {
 }
 
 /**
+ * Explains why a model did not load.
+ *
+ * @param {Error|number} e - ONNX Runtime can throw plain numbers.
+ * @param {string} name
+ * @param {string} device - "webgpu" or "wasm"
+ * @returns {string}
+ */
+export function loadErrorMessage(e, name, device) {
+    const reason = String(e && e.message || e);
+    if (reason.includes("(429)")) {
+        return `Hugging Face is limiting downloads from your network at the moment. Wait a few minutes and bake again: the files of '${name}' that already arrived are kept.`;
+    }
+    if (reason.startsWith("Unauthorized access")) {
+        return `There is no public Hugging Face repository '${name}'. Check the name.`;
+    }
+    return `Could not load the model '${name}' on ${device === "webgpu" ? "the GPU" : "the CPU"}: ${reason}`;
+}
+
+/**
  * Loads a model, or returns the one already loaded. One model is kept in memory at a time.
  *
  * @param {Object} spec
@@ -235,7 +254,7 @@ export async function loadModel(spec, kind, build) {
             progress_callback: progressReporter(label, onStatus)
         });
     } catch (e) {
-        throw new OperationError(`Could not load the model '${repoModelName(model, revision)}' on ${device === "webgpu" ? "the GPU" : "the CPU"}: ${e.message || e}`);
+        throw new OperationError(loadErrorMessage(e, repoModelName(model, revision), device));
     }
     loaded = { key, instance };
     return { instance, transformers, device };
