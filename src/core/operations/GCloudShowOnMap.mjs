@@ -226,7 +226,8 @@ function initOSM_${mapId}() {
     group.addTo(map);
 
     if (locations.length > 1) {
-        map.fitBounds(group.getBounds().pad(0.1));
+        // Not animated: a click while the map still moves would measure from the wrong place
+        map.fitBounds(group.getBounds().pad(0.1), { animate: false });
     }
 
     ${addMeasuringTools("leaflet(map, L)")}
