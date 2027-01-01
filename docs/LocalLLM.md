@@ -1,6 +1,6 @@
 # Local LLMs in the browser
 
-The **Local AI** category has two operations that run a language model inside the browser:
+The **Local AI** category has two operations that run a language model inside the browser (it also lists `Translate`, see `Translate.md`):
 
 - **Prompt Local LLM**: sends the input (and a system prompt) to a local model and outputs the reply.
 - **Local LLM Models**: lists, downloads, imports and deletes model files kept in the browser.
@@ -80,6 +80,8 @@ There are two ways to add a model:
 ### Worker bridge
 
 `requestMainThread(service, payload, {onProgress})` posts `{action: "mainThreadRequest", data: {id, service, payload, inputNum}}`. `WorkerWaiter` passes it to `handleMainThreadRequest`, which runs `SERVICES[service]` and replies with `mainThreadResponse` messages carrying the same `id`. Messages with `progress: true` go to `onProgress` and do not end the request. Any other operation that needs a `window`-only API can add a service to `MainThreadHost.mjs` and call `requestMainThread`.
+
+`Translate` also uses this bridge, for Chrome's built-in translator (`src/web/ChromeTranslator.mjs`, see `Translate.md`).
 
 ### Adding a provider
 
