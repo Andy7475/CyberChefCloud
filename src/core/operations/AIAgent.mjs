@@ -179,6 +179,7 @@ class AIAgent extends Operation {
             case "binaryString":
             case "editableOption":
             case "option":
+            case "argSelector":
             case "toggleString":
                 return "STRING";
             case "number":
@@ -192,12 +193,14 @@ class AIAgent extends Operation {
 
     /**
      * Returns the value an argument takes when the LLM leaves it out: the
-     * first choice for list arguments, otherwise the configured value.
+     * default choice for list arguments, otherwise the configured value.
      * @param {Object} arg - CyberChef argument definition
      * @returns {*}
      */
     _defaultArgValue(arg) {
-        return Array.isArray(arg.value) ? (arg.value[0]?.value ?? arg.value[0] ?? "") : arg.value;
+        if (!Array.isArray(arg.value)) return arg.value;
+        const choice = arg.value[arg.defaultIndex ?? 0];
+        return choice?.value ?? (arg.type === "argSelector" ? choice?.name : choice) ?? "";
     }
 
     /**
@@ -225,8 +228,8 @@ class AIAgent extends Operation {
                     (arg.type === "toggleString" ? ` [interpreted as ${arg.toggleValues[0]}]` : "")
             };
 
-            if ((arg.type === "option" || arg.type === "editableOption") && Array.isArray(arg.value)) {
-                const enumVals = arg.value.map(v => (typeof v === "object" ? v.value : v)).filter(v => typeof v === "string");
+            if (["option", "editableOption", "argSelector"].includes(arg.type) && Array.isArray(arg.value)) {
+                const enumVals = arg.value.map(v => (typeof v === "object" ? v.value ?? v.name : v)).filter(v => typeof v === "string");
                 if (enumVals.length > 0) propDef.enum = enumVals;
             }
 
@@ -294,7 +297,7 @@ class AIAgent extends Operation {
                 val = Number(val);
             } else if (arg.type === "boolean") {
                 val = Boolean(val);
-            } else if (arg.type === "option") {
+            } else if (arg.type === "option" || arg.type === "argSelector") {
                 // Accept any capitalisation, otherwise tell the model the valid values.
                 const allowed = arg.value.map(v => (typeof v === "object" ? v.value ?? v.name : v));
                 const match = allowed.find(v => String(v).toLowerCase() === String(val).toLowerCase());
