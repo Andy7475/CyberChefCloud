@@ -13,28 +13,27 @@ const browserUtils = require("./browserUtils.js");
 
 const MODEL = "MODNet (portraits, 26 MB)";
 
+/** A 360 x 450 photo of a person against a plain wall, from the Transformers.js examples. */
+const PHOTO_URL = "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/portrait-of-woman_small.jpg";
+
 /**
- * Makes an image in the recipe's first steps, so that the test needs no photo: the QR code is
- * only a valid image for the model to work on, and its cut-out is not meaningful.
+ * Loads the recipe with the photo as the input, bakes, then reads the output image's pixels.
  *
  * @param {Object} browser
  * @param {string} output - Value of the Output argument.
+ * @param {function(Object)} check - Called with the image's width and height, and the RGBA values
+ *     of a pixel in the top left corner (wall) and one in the middle (face).
  */
-function load(browser, output) {
-    browserUtils.loadRecipe(browser, ["Generate QR Code", "Remove Image Background"], "background", [
-        ["PNG", 5, 4, "Medium"],
-        [MODEL, output, "CPU (WebAssembly)"]
-    ]);
-}
-
-/**
- * Bakes, then checks the output image's size and opacity in the page.
- *
- * @param {Object} browser
- * @param {function(Object)} check - Called with {width, height, transparent, pixels}.
- */
-function bakeAndMeasure(browser, check) {
-    browserUtils.bake(browser);
+function removeBackground(browser, output, check) {
+    browserUtils.loadRecipe(browser, "Remove Image Background", "", [MODEL, output, "CPU (WebAssembly)"]);
+    browser.executeAsync(function (url, done) {
+        fetch(url).then(r => r.blob()).then(blob => {
+            window.app.manager.input.loadUIFiles([new File([blob], "photo.jpg", { type: "image/jpeg" })]);
+            setTimeout(done, 2000);
+        });
+    }, [PHOTO_URL]);
+    // browserUtils.bake only allows 5 seconds
+    browser.click("#bake");
     browser.waitForElementPresent("#output-html img", 120000);
     browser.executeAsync(function (done) {
         const img = new Image();
@@ -44,10 +43,13 @@ function bakeAndMeasure(browser, check) {
             canvas.height = img.height;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0);
-            const { data } = ctx.getImageData(0, 0, img.width, img.height);
-            let transparent = 0;
-            for (let i = 3; i < data.length; i += 4) if (data[i] < 255) transparent++;
-            done({ width: img.width, height: img.height, transparent, pixels: data.length / 4 });
+            const pixel = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+            done({
+                width: img.width,
+                height: img.height,
+                wall: pixel(5, 5),
+                face: pixel(img.width / 2, img.height / 2)
+            });
         };
         img.src = document.querySelector("#output-html img").src;
     }, [], ({ value }) => check(value));
@@ -78,18 +80,18 @@ module.exports = {
             console.log("Skipping local model tests: set CYBERCHEF_TEST_LOCAL_MODELS=1 to run them.");
             return;
         }
-        load(browser, "Transparent image");
-        bakeAndMeasure(browser, result => {
-            browser.assert.equal(result.width, result.height, "the image keeps its shape");
-            browser.assert.ok(result.transparent > 0, `${result.transparent} of ${result.pixels} pixels are see-through`);
+        removeBackground(browser, "Transparent image", result => {
+            browser.assert.deepStrictEqual([result.width, result.height], [360, 450], "the image keeps its size");
+            browser.assert.deepStrictEqual(result.wall, [0, 0, 0, 0], "the wall is removed");
+            browser.assert.ok(result.face[3] > 250, "the face is kept");
         });
     },
 
     "Remove Image Background: the mask is opaque": browser => {
         if (!REAL_MODEL) return;
-        load(browser, "Mask");
-        bakeAndMeasure(browser, result => {
-            browser.assert.equal(result.transparent, 0, "no pixel of the mask is see-through");
+        removeBackground(browser, "Mask", result => {
+            browser.assert.deepStrictEqual(result.wall, [0, 0, 0, 255], "the wall is black");
+            browser.assert.ok(result.face[0] > 250, "the face is white");
         });
     },
 
