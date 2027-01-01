@@ -26,6 +26,25 @@ function readOutput(browser, callback) {
     }, [], ({value}) => callback(value));
 }
 
+/**
+ * Waits up to 10 seconds for the output to be as expected, then checks it.
+ *
+ * @param {Browser} browser
+ * @param {string} expected
+ * @param {string} message
+ */
+function expectOutput(browser, expected, message) {
+    browser.executeAsync(function (expected, done) {
+        const start = Date.now();
+        (function check() {
+            const out = window.app.manager.output.outputEditorView.state.doc.toString();
+            if (out === expected || Date.now() - start > 10000) done();
+            else setTimeout(check, 100);
+        })();
+    }, [expected]);
+    readOutput(browser, out => browser.assert.strictEqual(out, expected, message));
+}
+
 module.exports = {
 
     before: async () => {
@@ -117,16 +136,23 @@ module.exports = {
 
     "Choosing a saved recipe runs it on the shared input": browser => {
         if (!server.available) return;
+        // As on a slow phone: Auto Bake, set off by loading the recipe, used to cancel the bake of
+        // every input if that had not finished yet, and only the input on screen was baked
+        browser.execute(function () {
+            const worker = window.app.manager.worker, queueInput = worker.queueInput;
+            worker.queueInput = function (data) {
+                setTimeout(() => queueInput.call(this, data), 300);
+            };
+        });
         browser
             .click("#phone-share-list .phone-pick[data-id='1']")
-            .waitForElementNotVisible("#phone-share-sheet", 5000)
-            .pause(2000);
-        readOutput(browser, out => browser.assert.strictEqual(out, "FILE BODY", "the file input is baked"));
+            .waitForElementNotVisible("#phone-share-sheet", 5000);
+        expectOutput(browser, "FILE BODY", "the file input is baked");
 
-        browser.click("#phone-input-prev").pause(1500);
+        browser.click("#phone-input-prev");
         browser.expect.element("#phone-input-position").text.to.equal("1 / 2");
-        readOutput(browser, out => browser.assert.strictEqual(out, "A NOTE\nHELLO SHARED HTTPS://EXAMPLE.COM/X",
-            "the text input (title and text, the URL not repeated) is baked"));
+        expectOutput(browser, "A NOTE\nHELLO SHARED HTTPS://EXAMPLE.COM/X",
+            "the text input (title and text, the URL not repeated) is baked");
     },
 
     "A shared file runs with a saved recipe that turns Auto Bake off": browser => {
