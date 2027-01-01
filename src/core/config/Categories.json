@@ -559,6 +559,7 @@
             "GCloud List Bucket",
             "GCloud Read File",
             "GCloud Write File",
+            "Speech to Text",
             "GCloud Speech to Text",
             "GCloud Speech to Text V2",
             "GCloud Text to Speech",
@@ -591,7 +592,8 @@
         "ops": [
             "Translate",
             "Prompt Local LLM",
-            "Local LLM Models"
+            "Local LLM Models",
+            "Speech to Text"
         ]
     },
     {

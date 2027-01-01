@@ -9,6 +9,7 @@
  * @license Apache-2.0
  */
 
+import { decodeToMono } from "./AudioDecode.mjs";
 import { TRANSLATOR_SERVICES } from "./ChromeTranslator.mjs";
 
 /**
@@ -96,6 +97,20 @@ const SERVICES = {
         } finally {
             session.destroy();
         }
+    },
+
+    /**
+     * Decodes an audio or video file to mono samples. Web Workers have no audio decoder.
+     *
+     * @param {Object} payload - {bytes: ArrayBuffer, sampleRate}
+     * @returns {Promise<Float32Array>}
+     */
+    async "audio.decode"(payload) {
+        try {
+            return await decodeToMono(payload.bytes, payload.sampleRate);
+        } catch (e) {
+            throw new Error("This browser could not read the input as audio. Use a WAV, MP3, M4A, Ogg, WebM or FLAC file.");
+        }
     }
 };
 
@@ -107,7 +122,10 @@ const SERVICES = {
  */
 export async function handleMainThreadRequest(data, worker) {
     const { id, service, payload } = data;
-    const reply = msg => worker.postMessage({ action: "mainThreadResponse", data: { id, ...msg } });
+    // Typed arrays can be very large, so they are handed over rather than copied
+    const reply = msg => worker.postMessage(
+        { action: "mainThreadResponse", data: { id, ...msg } },
+        ArrayBuffer.isView(msg.result) ? [msg.result.buffer] : []);
 
     const fn = SERVICES[service];
     if (!fn) {

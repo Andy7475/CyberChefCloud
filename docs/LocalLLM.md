@@ -46,7 +46,7 @@ Browsers cannot run model files by themselves. Each format needs a JavaScript/We
 | Format | Files | Browser runtime | Status here | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **GGUF** | one `.gguf` file (or split parts) | wllama (llama.cpp WASM + WebGPU) | **supported** | Widest model choice; one file per model makes import simple. |
-| **ONNX** | `model.onnx` + `config.json`, `tokenizer.json`, `generation_config.json` | Transformers.js (ONNX Runtime Web, WebGPU/WASM) | store accepts `.onnx`; no backend yet | Needs a folder of files; models must be exported for ONNX (the `onnx-community` org on Hugging Face has many). |
+| **ONNX** | `model.onnx` + `config.json`, `tokenizer.json`, `generation_config.json` | Transformers.js (ONNX Runtime Web, WebGPU/WASM) | used by other operations, such as `Speech to Text` (`LocalModels.md`); not by `Prompt Local LLM` yet | Needs a folder of files, which the store keeps together; models must be exported for ONNX (the `onnx-community` org on Hugging Face has many). |
 | **MLC** | sharded weights + `mlc-chat-config.json` + a compiled model library `.wasm` | WebLLM (WebGPU only) | not supported | Each model needs a library compiled for it, so arbitrary uploads do not work. |
 | **LiteRT-LM / MediaPipe** | one `.litertlm` or `.task` file | MediaPipe LLM Inference (`@mediapipe/tasks-genai`, WebGPU) | store accepts `.task`/`.litertlm`; no backend yet | Google's format for Gemma on-device models. Single file, like GGUF. |
 | **safetensors / PyTorch** | `.safetensors`, `.bin`, `.pt` | none | not supported | Training formats. Convert to GGUF with llama.cpp's `convert_hf_to_gguf.py`, or to ONNX with Optimum. |
@@ -95,7 +95,7 @@ There are two ways to add a model:
 3. If its runtime ships `.wasm` or worker files, copy them with `CopyWebpackPlugin` in `webpack.config.js` and load them from `${self.docURL}/assets/...`.
 4. If the store needs a new file extension, add it to `MODEL_FORMATS`.
 
-A provider for a multi-file format (ONNX) would store the files under one model name, for example as `<model>/<file>` entries. The store currently keeps a flat list of files, so it would need a folder per model first.
+A provider for ONNX language models can use `loadModel` from `src/core/lib/localai/TransformersRuntime.mjs`, which also stores the files. See `LocalModels.md`.
 
 ### Use with AI Agent
 
