@@ -54,8 +54,8 @@ npm run test
 ## What GitHub runs
 
 - **Pull requests** (`pull_requests.yml`): lint, unit and operation tests, a test build (`npx grunt prodtest`) and the browser tests (`npm run testui`). The Docker image is built in a separate job at the same time.
-- **Merges to master** (`master.yml`): the same tests on the full production build (`npx grunt prod`). This does not publish the site.
-- **Publishing** (`deploy-pages.yml`): started by hand. It makes its own build and does not wait for the tests.
+- **Merges to master** (`master.yml`): the same tests on the full production build (`npx grunt prod`). If they pass, the build is kept for 30 days as the `tested-site` artifact. This does not publish the site.
+- **Publishing** (`deploy-pages.yml`): started by hand. On master it waits for the tests of that commit, then publishes the build they passed on, or stops if they failed. You can start it straight after merging. On any other branch it builds and publishes that branch without running tests.
 
 `npm run testui` runs two test files at once (`--workers=2` in `Gruntfile.js`), so a browser test must not depend on another file, or use a port that another file uses. Four at once made `13_phone_share_target.js` fail.
 

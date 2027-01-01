@@ -1,38 +1,60 @@
 name: "Deploy to GitHub Pages"
 
+# Started by hand. On master it publishes the build that passed the tests, and waits for them if
+# they are still running. On any other branch it builds that branch and publishes it untested.
+
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
   pages: write
+  actions: read
+
+# A newer deployment replaces one that is still waiting for its tests
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
 
+      - name: Wait for the master tests
+        id: tests
+        if: github.ref == 'refs/heads/master'
+        run: bash .github/scripts/wait-for-tests.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Download the tested build
+        if: github.ref == 'refs/heads/master'
+        uses: actions/download-artifact@v4
+        with:
+          name: tested-site
+          path: build/prod
+          run-id: ${{ steps.tests.outputs.run-id }}
+          github-token: ${{ github.token }}
+
       - name: Set node version
+        if: github.ref != 'refs/heads/master'
         uses: actions/setup-node@v6
         with:
           node-version: 18
           registry-url: "https://registry.npmjs.org"
 
-      - name: Install
+      - name: Build an untested branch
+        if: github.ref != 'refs/heads/master'
         run: |
           export DETECT_CHROMEDRIVER_VERSION=true
           npm install
           npm run setheapsize
-
-      - name: Production Build
-        run: npx grunt prod --msg=""
-
-      - name: Generate sitemap
-        run: npx grunt exec:sitemap
-
-      - name: Prepare for GitHub Pages
-        run: npx grunt copy:ghPages
+          npx grunt prod --msg=""
+          npx grunt exec:sitemap
+          npx grunt copy:ghPages
 
       - name: Deploy to GitHub Pages
         uses: crazy-max/ghaction-github-pages@v3
