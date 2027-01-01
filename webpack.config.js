@@ -14,6 +14,10 @@ const zlib = require("zlib");
  * @license Apache-2.0
  */
 
+// The ONNX Runtime build that this version of Transformers.js was made for
+const transformersDist = path.dirname(require.resolve("@huggingface/transformers"));
+const onnxRuntimeDist = path.dirname(require.resolve("onnxruntime-web", { paths: [transformersDist] }));
+
 const d = new Date();
 const banner = `/**
  * CyberChef - The Cyber Swiss Army Knife
@@ -103,6 +107,24 @@ module.exports = {
                     context: "node_modules/@wllama/wllama/esm/wasm",
                     from: "wllama.wasm",
                     to: "assets/wllama/"
+                }, {
+                    // Transformers.js and its ONNX Runtime, imported by the ChefWorker when a local
+                    // ONNX model is first used (src/core/lib/localai/TransformersRuntime.mjs).
+                    // "minimized" stops webpack minifying these ES modules again.
+                    context: transformersDist,
+                    from: "transformers.min.js",
+                    to: "assets/transformers/",
+                    info: { minimized: true }
+                }, {
+                    // Saved as .js because some web servers send .mjs with the wrong MIME type
+                    context: onnxRuntimeDist,
+                    from: "ort-wasm-simd-threaded.asyncify.mjs",
+                    to: "assets/transformers/ort-wasm-simd-threaded.asyncify.js",
+                    info: { minimized: true }
+                }, {
+                    context: onnxRuntimeDist,
+                    from: "ort-wasm-simd-threaded.asyncify.wasm",
+                    to: "assets/transformers/"
                 }, {
                     // Installable app (PWA): manifest, icons and service worker. docs/MobileUI.md
                     context: "src/web/static/pwa/",
