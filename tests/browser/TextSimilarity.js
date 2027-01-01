@@ -38,10 +38,11 @@ function rank(browser, input, args, check) {
         document.querySelector("#bake").click();
         const timer = setInterval(() => {
             const { bakeId, status } = output();
-            if (bakeId === lastBake || (status !== "baked" && status !== "error")) return;
+            // The status changes before the output pane shows the result, so wait for the text too
+            const text = window.app.manager.output.outputEditorView.state.doc.toString();
+            if (bakeId === lastBake || (status !== "baked" && status !== "error") || !text) return;
             clearInterval(timer);
-            // Gives the output pane time to show the result
-            setTimeout(() => done(window.app.manager.output.outputEditorView.state.doc.toString()), 300);
+            done(text);
         }, 100);
     }, [], ({ value }) => check(value));
 }
@@ -62,7 +63,7 @@ module.exports = {
     "Ranks lines by meaning, with scores": browser => {
         rank(browser, LINES.join("\n"), ["pets", "\\n", ENGLISH, true, 0, -1], value => {
             const rows = value.split("\n").map(row => row.split("\t"));
-            browser.assert.equal(rows.length, 4, "The empty line is left out");
+            browser.assert.equal(rows.length, 4, `The empty line is left out of: ${value}`);
             browser.assert.equal(rows[0][1], LINES[1]);
             browser.assert.ok(rows.every((r, i) => !i || Number(rows[i - 1][0]) >= Number(r[0])), "Scores go down");
         });
