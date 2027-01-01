@@ -1,7 +1,10 @@
 /**
  * End-to-end tests for the Translate operation. Headless Chromium has no
- * language packs, so Local is tested with a stub in place of the browser's
- * Translator. This still covers the arguments and the worker-to-page messages.
+ * language packs, so Chrome's translator is tested with a stub. This still
+ * covers the arguments and the worker-to-page messages.
+ *
+ * The test with real Small models downloads 30 MB, so it only runs with
+ * CYBERCHEF_TEST_LOCAL_MODELS=1.
  *
  * @author CyberChefCloud
  * @copyright Crown Copyright 2026
@@ -16,9 +19,10 @@ require("dotenv").config();
  *
  * @param {Browser} browser
  * @param {string} expected
+ * @param {number} [timeout]
  * @returns {Promise<void>}
  */
-async function bakeAndExpect(browser, expected) {
+async function bakeAndExpect(browser, expected, timeout = 20000) {
     browser.waitForElementNotVisible("#snackbar-container", 6000);
     browserUtils.bake(browser);
     await browser.waitUntil(async () => {
@@ -26,7 +30,7 @@ async function bakeAndExpect(browser, expected) {
             return window.app.manager.output.outputEditorView.state.doc.toString();
         });
         return output.includes(expected);
-    }, 20000, 250, `Expected the output to include: ${expected}`);
+    }, timeout, 250, `Expected the output to include: ${expected}`);
 }
 
 module.exports = {
@@ -60,6 +64,25 @@ module.exports = {
         browserUtils.loadRecipeConfig(browser, [{ op: "Translate", args: ["Local", "sv", "en"] }], "Hej");
         await bakeAndExpect(browser, "sv>en: Hej");
         browser.saveScreenshot("tests/browser/output/translate_local.png");
+    },
+
+    "Translate: Local uses a Small model when the browser has no translator": async browser => {
+        if (!process.env.CYBERCHEF_TEST_LOCAL_MODELS) {
+            console.log("Skipping local model test: set CYBERCHEF_TEST_LOCAL_MODELS=1 to run it.");
+            return;
+        }
+        browser.execute(function () {
+            delete window.Translator;
+        });
+        const input = "The train leaves tomorrow.";
+        browserUtils.loadRecipeConfig(browser, [{ op: "Translate", args: ["Local", "en", "ro", "Auto"] }], input);
+        await bakeAndExpect(browser, "Trenul", 60000);
+        // And back again
+        browserUtils.loadRecipeConfig(browser, [
+            { op: "Translate", args: ["Local", "en", "ro", "Auto"] },
+            { op: "Translate", args: ["Local", "ro", "en", "Auto"] }
+        ], input);
+        await bakeAndExpect(browser, "The train", 60000);
     },
 
     "Translate: GCloud translates with an access token": async browser => {

@@ -108,6 +108,12 @@ module.exports = {
                     from: "wllama.wasm",
                     to: "assets/wllama/"
                 }, {
+                    // Firefox's translation engine (src/core/lib/localai/FirefoxTranslation.mjs)
+                    context: "src/core/vendor/bergamot",
+                    from: "*.{js,wasm}",
+                    to: "assets/bergamot/",
+                    info: { minimized: true }
+                }, {
                     // Transformers.js and its ONNX Runtime, imported by the ChefWorker when a local
                     // ONNX model is first used (src/core/lib/localai/TransformersRuntime.mjs).
                     // "minimized" stops webpack minifying these ES modules again.

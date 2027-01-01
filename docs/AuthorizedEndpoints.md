@@ -31,6 +31,7 @@ When a new cloud operation is added that connects to a new API service, its endp
 
 ## Local model downloads (Local AI)
 - `https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co` (`Local LLM Models` → Download from URL, and the models that `Speech to Text` and other local model operations download. Hugging Face `resolve/` URLs redirect to its LFS/Xet CDN hosts, which must also be allowed.)
+- `https://storage.googleapis.com` (already allowed for GCS. `Translate` with `Run On` set to `Local` also downloads its Small models from Mozilla's public bucket there.)
 
 ## Installable app and phone capture (no new hosts)
 - The web app manifest (`manifest.webmanifest`) and service worker (`sw.js`) are served from the app's own origin. `manifest-src` falls back to `default-src 'self'`, and `worker-src 'self' blob:` already allows the service worker, so the CSP needs no change.
