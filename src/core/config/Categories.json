@@ -589,7 +589,8 @@
         "name": "Local AI",
         "ops": [
             "Prompt Local LLM",
-            "Local LLM Models"
+            "Local LLM Models",
+            "Remove Image Background"
         ]
     },
     {
