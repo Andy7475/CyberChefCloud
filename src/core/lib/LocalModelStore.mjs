@@ -7,7 +7,12 @@
  * page reloads until deleted (or evicted by the browser under storage pressure,
  * unless persistent storage has been granted).
  *
- * Split GGUF files (`name-00001-of-00003.gguf`) are grouped into one model.
+ * The store holds two kinds of model:
+ * - Single-file models (e.g. GGUF): files directly in the store folder. Split GGUF
+ *   files (`name-00001-of-00003.gguf`) are grouped into one model.
+ * - Repository models (ONNX): one folder per Hugging Face repository, with the
+ *   repository's own file layout inside it. `org/name` at revision `main` is kept in
+ *   `org--name`, and any other revision in `org--name@<revision>`.
  *
  * @author CyberChefCloud
  * @copyright Crown Copyright 2026
@@ -55,6 +60,39 @@ export function modelNameForFile(fileName) {
 }
 
 /**
+ * Returns the store's name for a repository model: `org/name`, or `org/name@<revision>`
+ * when the revision is not `main`. Commit hashes are shortened to 8 characters.
+ *
+ * @param {string} repo - Hugging Face repository id.
+ * @param {string} [revision]
+ * @returns {string}
+ */
+export function repoModelName(repo, revision = "main") {
+    if (revision === "main") return repo;
+    return `${repo}@${/^[0-9a-f]{40}$/.test(revision) ? revision.slice(0, 8) : revision}`;
+}
+
+/**
+ * Returns the folder name for a repository model name. Hugging Face names never contain "--".
+ *
+ * @param {string} modelName - As returned by repoModelName().
+ * @returns {string}
+ */
+export function folderForModel(modelName) {
+    return modelName.replace(/\//g, "--");
+}
+
+/**
+ * Returns the repository model name for a folder name (the reverse of folderForModel).
+ *
+ * @param {string} folder
+ * @returns {string}
+ */
+export function modelNameForFolder(folder) {
+    return folder.replace(/--/g, "/");
+}
+
+/**
  * Rejects file names that could escape the store directory or are empty.
  *
  * @param {string} fileName
@@ -82,15 +120,63 @@ async function getStoreDir() {
 }
 
 /**
- * Lists stored models, grouping split GGUF shards.
+ * Opens a file by its path below a directory.
  *
- * @returns {Promise<Object[]>} [{name, format, size, files: [{name, size}]}]
+ * @param {FileSystemDirectoryHandle} dir
+ * @param {string} path - e.g. "onnx/model.onnx"
+ * @param {boolean} [create] - Create the file and its folders if they are missing.
+ * @returns {Promise<FileSystemFileHandle>}
+ */
+async function getFileHandleAt(dir, path, create = false) {
+    const parts = path.split("/").map(checkFileName);
+    const fileName = parts.pop();
+    for (const part of parts) dir = await dir.getDirectoryHandle(part, { create });
+    return dir.getFileHandle(fileName, { create });
+}
+
+/**
+ * Lists every file below a directory.
+ *
+ * @param {FileSystemDirectoryHandle} dir
+ * @param {string} [prefix]
+ * @returns {Promise<Object[]>} [{name: path, size}]
+ */
+async function listFilesIn(dir, prefix = "") {
+    const files = [];
+    for await (const [name, handle] of dir.entries()) {
+        if (handle.kind === "directory") {
+            files.push(...await listFilesIn(handle, `${prefix}${name}/`));
+        } else if (!name.endsWith(".crswap")) {
+            files.push({ name: `${prefix}${name}`, size: (await handle.getFile()).size });
+        }
+    }
+    return files;
+}
+
+/**
+ * Lists stored models, grouping split GGUF shards and the files of a repository model.
+ *
+ * @returns {Promise<Object[]>} [{name, format, size, files: [{name, size}], folder}]
+ *     `folder` is set for repository models, and their file names are paths below the store.
  */
 export async function listModels() {
     const dir = await getStoreDir();
     const models = new Map();
     for await (const [fileName, handle] of dir.entries()) {
-        if (handle.kind !== "file" || fileName.endsWith(".crswap")) continue;
+        if (handle.kind === "directory") {
+            const files = await listFilesIn(handle, `${fileName}/`);
+            // An empty folder is what a download that failed on its first file leaves behind
+            if (!files.length) continue;
+            models.set(fileName, {
+                name: modelNameForFolder(fileName),
+                format: "onnx",
+                size: files.reduce((sum, f) => sum + f.size, 0),
+                files,
+                folder: fileName
+            });
+            continue;
+        }
+        if (fileName.endsWith(".crswap")) continue;
         const file = await handle.getFile();
         const name = modelNameForFile(fileName);
         if (!models.has(name)) {
@@ -106,7 +192,7 @@ export async function listModels() {
 }
 
 /**
- * Writes one model file into the store.
+ * Writes one single-file model (or one part of a split GGUF) into the store.
  *
  * @param {string} fileName
  * @param {ArrayBuffer|ReadableStream<Uint8Array>} data
@@ -114,9 +200,49 @@ export async function listModels() {
  * @returns {Promise<number>} Bytes written.
  */
 export async function saveModelFile(fileName, data, onProgress) {
-    const name = checkFileName(fileName);
+    return writeFile(checkFileName(fileName), data, onProgress);
+}
+
+/**
+ * Writes one file of a repository model into the store.
+ *
+ * @param {string} modelName - As returned by repoModelName().
+ * @param {string} path - Path in the repository, e.g. "onnx/model.onnx".
+ * @param {ArrayBuffer|ReadableStream<Uint8Array>} data
+ * @returns {Promise<number>} Bytes written.
+ */
+export async function saveRepoFile(modelName, path, data) {
+    return writeFile(`${folderForModel(modelName)}/${path}`, data);
+}
+
+/**
+ * Reads one file of a repository model.
+ *
+ * @param {string} modelName - As returned by repoModelName().
+ * @param {string} path
+ * @returns {Promise<File|undefined>} undefined if it is not stored.
+ */
+export async function getRepoFile(modelName, path) {
     const dir = await getStoreDir();
-    const handle = await dir.getFileHandle(name, { create: true });
+    try {
+        return await (await getFileHandleAt(dir, `${folderForModel(modelName)}/${path}`)).getFile();
+    } catch (e) {
+        if (e.name === "NotFoundError") return undefined;
+        throw e;
+    }
+}
+
+/**
+ * Writes a file at a path below the store folder. The file only appears under its name once
+ * it is complete; a failed write removes it.
+ *
+ * @param {string} path
+ * @param {ArrayBuffer|ReadableStream<Uint8Array>} data
+ * @param {function(number)} [onProgress] - Called with bytes written so far.
+ * @returns {Promise<number>} Bytes written.
+ */
+async function writeFile(path, data, onProgress) {
+    const handle = await getFileHandleAt(await getStoreDir(), path, true);
     const writable = await handle.createWritable();
     let written = 0;
     try {
@@ -136,10 +262,23 @@ export async function saveModelFile(fileName, data, onProgress) {
         await writable.close();
     } catch (e) {
         await writable.abort().catch(() => {});
-        await dir.removeEntry(name).catch(() => {});
+        await removeFile(path).catch(() => {});
         throw e;
     }
     return written;
+}
+
+/**
+ * Deletes one file at a path below the store folder.
+ *
+ * @param {string} path
+ */
+async function removeFile(path) {
+    const parts = path.split("/");
+    const fileName = parts.pop();
+    let dir = await getStoreDir();
+    for (const part of parts) dir = await dir.getDirectoryHandle(part);
+    await dir.removeEntry(fileName);
 }
 
 /**
@@ -154,7 +293,7 @@ export async function getModelFiles(modelName) {
         throw new OperationError(`No local model named '${modelName}'. Use 'Local LLM Models' to list, import or download models.`);
     }
     const dir = await getStoreDir();
-    return Promise.all(model.files.map(async f => (await dir.getFileHandle(f.name)).getFile()));
+    return Promise.all(model.files.map(async f => (await getFileHandleAt(dir, f.name)).getFile()));
 }
 
 /**
@@ -167,7 +306,11 @@ export async function deleteModel(modelName) {
     const model = (await listModels()).find(m => m.name === modelName);
     if (!model) throw new OperationError(`No local model named '${modelName}'.`);
     const dir = await getStoreDir();
-    for (const f of model.files) await dir.removeEntry(f.name);
+    if (model.folder) {
+        await dir.removeEntry(model.folder, { recursive: true });
+    } else {
+        for (const f of model.files) await dir.removeEntry(f.name);
+    }
     return model.files.length;
 }
 
