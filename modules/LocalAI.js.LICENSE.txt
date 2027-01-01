@@ -1,0 +1,310 @@
+/*!
+ * The buffer module from node.js, for the browser.
+ *
+ * @author   Feross Aboukhadijeh <https://feross.org>
+ * @license  MIT
+ */
+
+/*! ieee754. BSD-3-Clause License. Feross Aboukhadijeh <https://feross.org/opensource> */
+
+/*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
+
+/**
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * @author d98762625 [d98762625@gmail.com]
+ * @copyright Crown Copyright 2019
+ * @license Apache-2.0
+ */
+
+/**
+ * @author n1474335 [n1474335@gmail.com]
+ * @author Matt C [matt@artemisbot.uk]
+ * @copyright Crown Copyright 2016
+ * @license Apache-2.0
+ */
+
+/**
+ * @author n1474335 [n1474335@gmail.com]
+ * @copyright Crown Copyright 2016
+ * @license Apache-2.0
+ */
+
+/**
+ * Background removal with a matting model that runs in the browser.
+ *
+ * The model gives one opacity value per pixel (a matte); ImageMatte.mjs applies
+ * it to the image. See docs/BackgroundRemoval.md, including the reasons for the
+ * choice of models and their licences.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Base64 functions.
+ *
+ * @author n1474335 [n1474335@gmail.com]
+ * @copyright Crown Copyright 2016
+ * @license Apache-2.0
+ */
+
+/**
+ * Browser-local model file store, backed by the Origin Private File System (OPFS).
+ *
+ * OPFS is per-origin storage that works in both the UI thread and Web Workers,
+ * handles multi-GB files, and can be written as a stream, so a model never has
+ * to sit in memory in one piece while it is downloaded. Files persist across
+ * page reloads until deleted (or evicted by the browser under storage pressure,
+ * unless persistent storage has been granted).
+ *
+ * The store holds two kinds of model:
+ * - Single-file models (e.g. GGUF): files directly in the store folder. Split GGUF
+ *   files (`name-00001-of-00003.gguf`) are grouped into one model.
+ * - Repository models (ONNX): one folder per Hugging Face repository, with the
+ *   repository's own file layout inside it. `org/name` at revision `main` is kept in
+ *   `org--name`, and any other revision in `org--name@<revision>`.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Custom error type for handling Dish type errors.
+ * i.e. where the Dish cannot be successfully translated between types
+ *
+ * @author n1474335 [n1474335@gmail.com]
+ * @copyright Crown Copyright 2018
+ * @license Apache-2.0
+ */
+
+/**
+ * Custom error type for handling operation input errors.
+ * i.e. where the operation can handle the error and print a message to the screen.
+ *
+ * @author d98762625 [d98762625@gmail.com]
+ * @copyright Crown Copyright 2018
+ * @license Apache-2.0
+ */
+
+/**
+ * Cuts long text into parts at natural breaks.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * CyberChef - The Cyber Swiss Army Knife
+ *
+ * @copyright Crown Copyright 2016-2027
+ * @license Apache-2.0
+ *
+ *   Copyright 2016-2027 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/**
+ * Decimal functions.
+ *
+ * @author n1474335 [n1474335@gmail.com]
+ * @copyright Crown Copyright 2018
+ * @license Apache-2.0
+ */
+
+/**
+ * File signatures and extractor functions
+ *
+ * @author n1474335 [n1474335@gmail.com]
+ * @copyright Crown Copyright 2018
+ * @license Apache-2.0
+ *
+ */
+
+/**
+ * File type functions
+ *
+ * @author n1474335 [n1474335@gmail.com]
+ * @copyright Crown Copyright 2018
+ * @license Apache-2.0
+ *
+ */
+
+/**
+ * Languages for 'Translate'. Any of its translators also takes a code that is typed in.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Pixel work for background removal: turns a model's matte (one opacity value
+ * per pixel) into a cut-out image. No model or browser code here, so it can be
+ * tested in Node. See docs/BackgroundRemoval.md.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Recognises 3D model files.
+ *
+ * Most of these formats have no fixed signature at the start: binary STL is only recognised by
+ * its length, OBJ by its lines of text, and 3MF by a file inside a zip. So this looks at the
+ * content, which the byte patterns in FileSignatures.mjs cannot do.
+ *
+ * Kept apart from Model3D.mjs so that FileType.mjs, which most of the app uses, does not load three.js.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Registry of browser-local LLM providers.
+ *
+ * A provider runs a prompt against a model that lives in the browser, with no
+ * cloud account or authentication. To add one (e.g. ONNX via Transformers.js,
+ * MLC via WebLLM, LiteRT via MediaPipe), implement the interface below and add
+ * it to PROVIDERS. See docs/LocalLLM.md.
+ *
+ * Provider interface:
+ *   id          {string}    Short stable id, used to pick the provider.
+ *   label       {string}    Name shown in the 'Backend' argument.
+ *   formats     {string[]}  Model store formats it can load (see LocalModelStore.MODEL_FORMATS),
+ *                           or [] if the browser supplies the model.
+ *   supportsMime(mimeType)  -> boolean
+ *   status()                -> Promise<string>  Human-readable availability.
+ *   prompt(req)             -> Promise<string>  See promptLocalLLM for `req`.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Request/response messaging from the ChefWorker to the main UI thread.
+ *
+ * Some browser APIs (for example Chrome's built-in `LanguageModel`) are only
+ * exposed on `window`, not inside Web Workers. Operations run in a worker, so
+ * they post a `mainThreadRequest` message and wait for the matching
+ * `mainThreadResponse`. The UI side lives in `src/web/MainThreadHost.mjs`.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Runs ONNX models from Hugging Face in the browser, for any task, with Transformers.js.
+ *
+ * Every local model operation except the LLM ones is built on this file. An operation says which
+ * model it wants and how to build it; this file does the parts that are the same for all of them:
+ * loading the library, choosing GPU or CPU, downloading the model's files once into the model
+ * store (LocalModelStore.mjs), reporting progress, and keeping the model loaded between bakes.
+ *
+ * Transformers.js is not imported normally, because Node would load its native build in tests and
+ * every user would download it with the LocalAI module. Webpack copies its browser build to
+ * assets/transformers/, and it is imported from there the first time a model is used.
+ *
+ * How to add an operation: docs/LocalModels.md
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Speech to text in the browser with Whisper models.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Stream class for parsing binary protocols.
+ *
+ * @author n1474335 [n1474335@gmail.com]
+ * @author tlwr [toby@toby.codes]
+ * @copyright Crown Copyright 2018
+ * @license Apache-2.0
+ *
+ */
+
+/**
+ * Text translation, in the browser (Chrome's built-in translator or downloaded
+ * models) or with the Google Cloud Translation API. Used by 'Translate' and 'Google Translate'.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * The "Run On" argument, shared by operations that can do the same job either in
+ * the user's browser or with a Google Cloud API (for example 'Translate').
+ * See docs/LocalOrGCloudOperations.md.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Translates text in the browser with one large model that knows about 100 languages.
+ *
+ * The model is Tencent's Hy-MT3 1.8B, a language model made for translation, in GGUF format. It
+ * runs with the same provider as 'Prompt Local LLM'. See docs/Translate.md.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Translates text in the browser with the translation models made for Firefox.
+ *
+ * The models are small (about 15 to 40 MB to download for each direction) and quick on a phone's CPU. They
+ * run on Mozilla's Bergamot engine, not on ONNX Runtime, so they do not use
+ * TransformersRuntime.mjs. They are kept in the same model store. See docs/Translate.md.
+ *
+ * Every model translates to or from English. Any other pair goes through English with two models.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
+
+/**
+ * Turns text into vectors with a model in the browser, and compares them.
+ *
+ * Texts with similar meanings get vectors that point in similar directions, so the cosine of the
+ * angle between two vectors is a similarity score. Ranking (rankBySimilarity) takes the function
+ * that makes the vectors as an argument, so another source of vectors, such as a Google Cloud
+ * model, can be used with it.
+ *
+ * @author CyberChefCloud
+ * @copyright Crown Copyright 2026
+ * @license Apache-2.0
+ */
